@@ -46,9 +46,17 @@ Both domains use the same on/off history, model and safeguards. AOS calls `light
 
 The sample interval is five minutes. Block length is rounded down to a whole number of samples. Minimum eligible days counts local dates with complete joint observations, or independently per target for the provisional baseline. It does not guarantee full days of coverage. Unknown lights withhold only their own observations; unknown people, alarm or legacy sentinels still block the whole interval. Always review the resulting plan: a readiness flag alone does not establish that every time of day has representative history.
 
-The maximum-on runtime timer applies to lights AOS actually turned on and still owns. It remains subject to occupancy, alarm and manual override interlocks; it never forces a light off after someone returns or while the alarm/presence is uncertain. A temporarily unavailable light may remain on beyond the limit. On recovery, AOS can attempt its overdue off command if every interlock permits it.
+The maximum-on runtime timer applies to AOS ON requests that may have reached a device and are still owned. It starts before transmission and does not restart on retries. It remains subject to occupancy, alarm and manual override interlocks; it never forces a light off after someone returns or while the alarm/presence is uncertain. A temporarily unavailable light may remain on beyond the limit. On recovery, AOS can attempt its overdue off command if every interlock permits it.
 
-Outside light state or attribute changes pause that light and release AOS's maximum-on ownership. HA action context and parent context distinguish AOS commands from other changes; devices that lose context may create conservative false overrides. Concurrent limits count observed on states plus AOS commands awaiting state acknowledgement. AOS does not turn off unrelated manually lit rooms to enforce a cap.
+Outside on/off, brightness, color or effect changes pause that device and release AOS's maximum-on ownership. Telemetry attributes and recovery from unknown/unavailable do not create an override. HA action context and parent context distinguish AOS commands from other changes. For integrations that drop context, matching reports within a bounded request window count as feedback unless they identify a user. Contextless physical changes matching an outstanding request cannot always be distinguished. Concurrent limits count observed on states plus AOS requests awaiting state acknowledgement. AOS does not turn off unrelated manually lit rooms to enforce a cap.
+
+## Device delivery and recovery
+
+These execution defaults require no new configuration: up to four simultaneous service calls, a 30-second service timeout, a 15-second reported-state confirmation window, two retries after 5 and 15 seconds, a 15-minute device cooldown after three failed attempts, and reconciliation every 30 seconds. The confirmation wait also applies after a service error because the device may have changed state before its acknowledgement failed.
+
+A failed device does not stop other devices or replace the generated schedule. Reconciliation only pursues a still-current, previously consumed plan action. A newer opposite action cancels the old retry and its cooldown. An unavailable target waits for recovery; a capacity or dwell restriction waits for that restriction to clear. An arrival, Stop, unsafe presence/alarm/legacy input or plan regeneration cancels pending delivery. No missed ON actions are replayed after restarting or resuming.
+
+In Live Activity, `confirmed` means HA reports the requested on/off state. `called` only means a service handler completed. AOS cannot independently verify illumination, and a physical command already transmitted cannot be recalled.
 
 ## Reading more retained history
 
@@ -68,7 +76,7 @@ Expected IDs use the prefix `adaptive_occupancy_simulator`; HA may append a suff
 | `binary_sensor.adaptive_occupancy_simulator_model_ready` | Minimum training evidence reached |
 | Status, Next action, Schedule sensors | Execution and bounded upcoming plan |
 | Learning, History, Model sensors | Data provenance and model evidence |
-| Activity sensor | Last 25 decisions and override expirations |
+| Activity sensor | Last 25 decisions, override expirations and aggregate execution counters |
 | Stop, Import history, Retrain, Regenerate preview, Clear overrides buttons | Native maintenance actions |
 
 The native schedule sensor previews at most 40 future commands; the visual dashboard reads the full current daily plan. Activity keeps 100 recent decisions internally, with 25 in sensor attributes and 50 displayed by the visual card; it is not an unlimited audit log. The learning sensor reports `learning_partial` when known devices can learn despite an unknown neighbor. Model eligible-day counts still represent complete joint history; the visual Learning view adds usable dates per device.

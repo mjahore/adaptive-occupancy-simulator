@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 from astral import Observer
 from astral.sun import elevation
-from homeassistant.core import Context, callback
+from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_track_point_in_utc_time, async_track_state_change_event
 from homeassistant.helpers.storage import Store
@@ -21,6 +21,7 @@ from homeassistant.helpers.storage import Store
 from .archive import Archive
 from .const import DOMAIN, LIGHTING_DOMAINS, STEP_SECONDS, occupancy_reason, settings, validate
 from .entity import is_own_entity, own_entities
+from .execution import RECONCILE_SECONDS, DeviceExecutor
 from .history import import_recorder
 from .model import Action, Frame, HybridModel, constrain
 
@@ -28,7 +29,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class Runtime:
-    """One pending action timer; stop paths never issue a light command."""
+    """Independent schedule and device workers; stop never changes lights."""
 
     def __init__(self, hass, entry):
         self.hass = hass
@@ -68,6 +69,8 @@ class Runtime:
         self.action_task = None
         self.action_timer = None
         self.sample_timer = None
+        self.reconcile_timer = None
+        self.resume_pending = True
         self.prepare_task = None
         self.training_lock = asyncio.Lock()
         self.control_lock = asyncio.Lock()
@@ -82,6 +85,7 @@ class Runtime:
         self.tainted = "startup_partial_interval"
         self.last_train_day = ""
         self.aos_entity = None
+        self.executor = DeviceExecutor(self)
 
     def now(self):
         return datetime.now(UTC)
@@ -154,7 +158,9 @@ class Runtime:
         self.publish()
 
     def spawn(self, coro, name):
-        task = self.hass.async_create_background_task(coro, f"AOS {name}")
+        # Install task ownership before a coroutine can finish or spawn a
+        # replacement. HA otherwise starts background tasks eagerly.
+        task = self.hass.async_create_background_task(coro, f"AOS {name}", eager_start=False)
         self.tasks.add(task)
         task.add_done_callback(self.tasks.discard)
         return task
@@ -195,9 +201,29 @@ class Runtime:
         self.unsubscribers.append(async_track_state_change_event(self.hass, watched, self.state_changed))
         self._begin_sample()
         self._schedule_sample()
+        self._schedule_reconcile()
         # Runtime can restore an intent, but never replay missed events.
         self._advance_cursor()
         self.state_changed(None)
+
+    def execution_diagnostics(self):
+        """Current requested/reported state and bounded delivery counters."""
+        return self.executor.diagnostics()
+
+    def _schedule_reconcile(self):
+        if self.closed:
+            return
+
+        @callback
+        def tick(now):
+            self.reconcile_timer = None
+            if not self.closed:
+                self.reconcile()
+                self._schedule_reconcile()
+
+        self.reconcile_timer = async_track_point_in_utc_time(
+            self.hass, tick, self.now() + timedelta(seconds=RECONCILE_SECONDS)
+        )
 
     def _begin_sample(self):
         stamp = int(self.now().timestamp()) // STEP_SECONDS * STEP_SECONDS
@@ -288,16 +314,15 @@ class Runtime:
             entity = event.data["entity_id"]
             new = event.data.get("new_state")
             old = event.data.get("old_state")
-            if entity in self.config["lights"] and self.enabled and old and new:
-                if (
-                    (old.state != new.state or old.attributes != new.attributes)
-                    and new.context.id not in self.own_contexts
-                    and new.context.parent_id not in self.own_contexts
-                ):
+            if entity in self.config["lights"]:
+                manual = self.executor.state_changed(entity, old, new)
+                if self.enabled and manual:
                     self.overrides[entity] = (
                         self.now().timestamp() + self.config["manual_override_minutes"] * 60
                     )
                     self.live_on_since.pop(entity, None)
+                    self.limit_retry.pop(entity, None)
+                    self.executor.manual_override(entity)
                     self.record("manual_override", detail=entity)
         # Check every resident directly, even when another resident is unknown.
         if self.enabled and any(self.states().get(e) == "home" for e in self.config["persons"]):
@@ -309,6 +334,8 @@ class Runtime:
 
     def cancel_pending(self):
         self.generation += 1
+        self.resume_pending = True
+        self.executor.cancel_all()
         if self.action_timer:
             self.action_timer()
             self.action_timer = None
@@ -321,8 +348,10 @@ class Runtime:
             return
         if self.reason():
             self.cancel_pending()
-        elif not self.prepare_task or self.prepare_task.done():
-            self.prepare_task = self.spawn(self._prepare(), "schedule")
+        else:
+            self.executor.reconcile()
+            if not self.prepare_task or self.prepare_task.done():
+                self.prepare_task = self.spawn(self._prepare(), "schedule")
         self.publish()
 
     async def _prepare(self):
@@ -341,7 +370,12 @@ class Runtime:
     def _arm_next(self):
         if self.closed or self.reason():
             return
-        self._advance_cursor()
+        # Skip historical actions only when resuming. During an active run,
+        # every elapsed action must reach _execute_due rather than disappear
+        # while a device or disk operation was being awaited.
+        if self.resume_pending:
+            self._advance_cursor()
+            self.resume_pending = False
         now = self.now().timestamp()
         deadlines = [
             max(since + self.config["maximum_on_minutes"] * 60, self.limit_retry.get(entity, 0), now + 0.01)
@@ -361,25 +395,39 @@ class Runtime:
                 self.action_task = self.spawn(self._execute_due(token), "light action")
 
         self.action_timer = async_track_point_in_utc_time(
-            self.hass, fire, datetime.fromtimestamp(min(deadlines), UTC)
+            self.hass, fire, datetime.fromtimestamp(max(min(deadlines), now + 0.01), UTC)
         )
+
+    def _refresh_action_timer(self):
+        """Include a newly reserved device's maximum-on deadline."""
+        if self.action_timer:
+            self.action_timer()
+            self.action_timer = None
+        if not self.action_task or self.action_task.done():
+            self._arm_next()
 
     async def _execute_due(self, token):
         try:
+            if self.closed or token != self.generation or self.reason():
+                return
+            self.resume_pending = False
             now = self.now().timestamp()
             for entity, since in list(self.live_on_since.items()):
                 if now - since >= self.config["maximum_on_minutes"] * 60:
                     self.limit_retry[entity] = now + 60
-                    await self.dispatch(Action(int(now), entity, False, "maximum_on_limit"), token)
-            while self.cursor < len(self.plan) and self.plan[self.cursor].ts <= now + 0.25:
+            self.executor.enforce_limits()
+            while self.cursor < len(self.plan):
                 if self.closed or token != self.generation or self.reason():
                     return
+                now = self.now().timestamp()
+                if self.plan[self.cursor].ts > now + 0.25:
+                    break
                 action = self.plan[self.cursor]
                 self.cursor += 1
                 # Persist consumption BEFORE dispatch: prefer a missed command to
                 # replay after power loss. Recheck interlocks after this await.
                 await self.store.async_save(self.snapshot())
-                if now - action.ts > 60:
+                if self.now().timestamp() - action.ts > 60:
                     self.record("skipped_late", action)
                     continue
                 await self.dispatch(action, token)
@@ -388,69 +436,22 @@ class Runtime:
         except Exception as err:
             self.fail("execution", err)
         finally:
-            self.action_task = None
-            if token == self.generation and not self.closed and not self.reason():
-                self._arm_next()
+            if self.action_task is asyncio.current_task():
+                self.action_task = None
+            if token == self.generation and not self.closed and not self.reason() and not self.action_task:
+                self._refresh_action_timer()
 
     async def dispatch(self, action, token):
-        """The final gate is immediately adjacent to HA's service dispatch."""
+        """Validate a plan target, then queue its independent device worker."""
         if self.closed or token != self.generation or self.reason():
             return
-        now = self.now().timestamp()
         entity = action.entity_id
         if entity not in self.config["lights"]:
             raise HomeAssistantError("Schedule contains an unconfigured entity")
         domain = entity.partition(".")[0]
         if domain not in LIGHTING_DOMAINS or is_own_entity(self.hass, entity):
             raise HomeAssistantError("Schedule contains an unsupported lighting target")
-        if self.overrides.get(entity, 0) > now:
-            self.record("skipped_override", action)
-            return
-        state = self.hass.states.get(entity)
-        if not state or state.state not in {"on", "off"}:
-            self.record("skipped_unavailable", action)
-            return
-        if self.dry_run:
-            self.record("would_call", action)
-            return
-        if state.state == ("on" if action.on else "off"):
-            if not action.on:
-                self.live_on_since.pop(entity, None)
-            self.record("already_set", action)
-            return
-        if action.on:
-            active = {
-                e
-                for e in self.config["lights"]
-                if self.hass.states.get(e) is not None and self.hass.states.get(e).state == "on"
-            }
-            count = len(active | set(self.live_on_since))
-            if count >= self.config["maximum_lights_on"]:
-                self.record("skipped_limit", action)
-                return
-        previous = self.last_commands.get(entity)
-        if previous and now - previous < self.config["minimum_dwell_minutes"] * 60:
-            self.record("skipped_dwell", action)
-            return
-        context = Context()
-        self.own_contexts.append(context.id)
-        # No intervening await after the safety gate; this is a single event-loop
-        # turn. A device command already sent cannot be recalled on arrival.
-        if self.closed or token != self.generation or self.reason() or self.dry_run:
-            return
-        await self.hass.services.async_call(
-            domain,
-            "turn_on" if action.on else "turn_off",
-            {"entity_id": entity},
-            blocking=True,
-            context=context,
-        )
-        self.last_commands[entity] = now
-        if action.on:
-            self.live_on_since[entity] = now
-        else:
-            self.live_on_since.pop(entity, None)
-        self.record("called", action)
+        self.executor.submit(action, token)
 
     async def set_enabled(self, value):
         async with self.control_lock:
@@ -615,6 +616,8 @@ class Runtime:
         self.cancel_pending()
         if self.sample_timer:
             self.sample_timer()
+        if self.reconcile_timer:
+            self.reconcile_timer()
         for unsub in self.unsubscribers:
             unsub()
         tasks = list(self.tasks)

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.1 — 2026-12-09
+
+- Isolate lighting delivery failures per device. An unresponsive light or lighting switch no longer suspends the household schedule.
+- Run device workers independently of schedule timing, with up to four concurrent service calls. Drain elapsed schedule actions without silently advancing past them while another device responds.
+- Bound each service call to 30 seconds, allow 15 seconds for Home Assistant to report the requested state, retry after 5 and 15 seconds, then apply a 15-minute per-device cooldown. Reconcile current intentions every 30 seconds and on relevant state changes; never reconstruct missed plan actions.
+- Recheck presence, alarm, legacy guards, dry run, overrides, dwell, availability, maximum-on duration and simultaneous-light capacity before attempts. Cancel stale retries on a newer opposite action, regeneration, unsafe inputs, disable and return home. Return/stop still leaves lights unchanged.
+- Treat ordinary telemetry and availability recovery separately from manual on/off, brightness and color changes. Recognize matching contextless device reports only during bounded response windows, including late replies to a superseded request.
+- Add current requested/reported device state, delivery status, retries, confirmations, failures, recovery and cooldown details to the bundled dashboard. Fix hidden activity error details; overlay recent reported-state confirmation points on the saved plan without implying continuous physical verification.
+- Preserve the learning algorithms, configuration fingerprint, archive format and saved plans. No retraining reset, configuration migration or replacement dashboard YAML is needed when upgrading from 0.2.0. Restart HA and refresh the frontend to load the versioned card.
+
 ## 0.2.0 — 2026-11-25
 
 - Bundle a seven-view visual dashboard: full lighting timelines, hourly heatmaps, solar association bars, observed transition probability matrix with counts and dwell times, coverage and a read-only synthetic-day explorer.

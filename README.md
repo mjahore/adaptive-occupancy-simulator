@@ -6,7 +6,7 @@
 
 AOS is a local Home Assistant custom integration that learns joint household lighting patterns and simulates them during an explicitly enabled Away Mode. It combines solar-conditioned multivariate block bootstrap with a sparse semi-Markov model. It starts **disabled, with dry run on**.
 
-Designed for Home Assistant Core **2026.7.2**, Python **3.14.6**, HAOS on Raspberry Pi 4, and SQLite Recorder. Exact-version software tests run on macOS ARM64; physical Pi, Canary and light-device acceptance remains necessary. See [verification and limits](docs/VERIFICATION.md).
+Designed for Home Assistant Core **2026.7.2**, Python **3.14.6**, HAOS on Raspberry Pi 4, and SQLite Recorder. Software tests use those exact HA/Python versions; physical Pi, Canary and light-device acceptance remains necessary. See [verification and limits](docs/VERIFICATION.md).
 
 AOS never arms your alarm, changes HVAC, locks a door or sends a notification. Your existing away and return automations retain those responsibilities. When **any configured resident returns home**, AOS cancels future commands and leaves lights as they are. Already-dispatched device commands cannot be recalled.
 
@@ -30,15 +30,18 @@ Configuration is native: no integration YAML, AppDaemon, MQTT, cloud account or 
 - Joint-light block sampling conditioned on civil time, weekday/weekend and solar elevation; empirical joint-state transitions and dwell distributions as a fallback.
 - Persistent daily plans, consumed-action cursor, mode and manual overrides. Missed commands are skipped after reload/restart.
 - Conservative interlocks, concurrent-light and dwell limits, manual override pauses, bounded logs and privacy-reduced diagnostics.
+- Independent device delivery, state confirmation, bounded retries and cooldowns. One unresponsive device does not stop the household schedule.
 - Seven visual dashboard views with gold lighting timelines, hourly heatmaps, a transition probability matrix, solar association bars and a read-only synthetic-day explorer. Native controls and a classic built-in-card dashboard remain available.
 - Partial-history learning: an unknown light removes only its own observations. Known devices can form a provisional baseline, refined by complete joint history as it accumulates.
 - Per-entity Recorder import diagnostics, migration and rollback instructions.
 
-## Updating to 0.2.0
+## Updating to 0.2.1
 
-Update AOS through HACS, restart Home Assistant, then refresh the browser. Replace your existing AOS dashboard's raw configuration with [dashboards/aos.yaml](dashboards/aos.yaml); a HACS update does not rewrite dashboards you previously pasted. See [dashboard setup and troubleshooting](docs/DASHBOARDS.md).
+Update AOS through HACS, restart Home Assistant, then refresh the browser or Companion app frontend. Existing 0.2.0 dashboards gain the new execution diagnostics automatically; their YAML and your away/return scripts need no changes. Your training archive, learning algorithms, configuration and saved plan are preserved. The update itself does not enable AOS or change dry-run authorization. See [upgrade instructions](docs/MIGRATION.md#upgrade-from-020-to-021).
 
-Use **Learning → Import history** after updating to recover known-device observations from retained history previously rejected as `light_unknown`. The report shows missing history by entity. `legacy_unknown` still excludes the whole interval because AOS cannot establish whether legacy vacation lighting was enabled. Your existing away/return scripts require no further changes for this release.
+Open **Live Activity** to compare each device's requested and reported state, confirmation, retries and cooldown. Gold schedule bars remain the plan; green points mark recent confirmations of Home Assistant's reported state. A successful service call alone is not confirmation. See [dashboard semantics](docs/DASHBOARDS.md).
+
+If upgrading from 0.1.x, also follow the [0.2.0 migration](docs/MIGRATION.md#upgrade-from-01x-to-020), including the dashboard YAML and partial-history import steps.
 
 ## Operating modes
 
@@ -48,7 +51,8 @@ Use **Learning → Import history** after updating to recover known-device obser
 | Enabled, everyone known away, allowed away alarm, legacy sentinels off, sufficient history | Simulate, or log intended calls in dry run |
 | Any resident becomes home | Disable AOS, cancel pending actions, leave lights unchanged |
 | Person/alarm/legacy state uncertain or unsafe | Suspend all lighting commands |
-| A configured light unavailable | Skip that light |
+| A configured light unavailable | Defer that device; try its still-current intention after recovery |
+| A device fails to respond or report the requested state | Retry that device, then cool down; other devices continue |
 | An outside light change | Pause that light for the configured override period |
 | Insufficient history | No invented fallback lighting |
 
@@ -84,4 +88,4 @@ python -m venv .venv
 .venv/bin/ruff format --check .
 ```
 
-Tests use temporary Home Assistant configurations and simulated light and switch services. They do not connect to your home. MIT licensed. Version 0.2.0 is intended for staged household validation, with dry run first.
+Tests use temporary Home Assistant configurations and simulated light and switch services. They do not connect to your home. MIT licensed. New installations begin in dry run; upgrades preserve existing authorization.

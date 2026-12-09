@@ -3,6 +3,7 @@
 
 async def async_get_config_entry_diagnostics(hass, entry):
     r = entry.runtime_data
+    execution = r.execution_diagnostics()
     return {
         "status": r.status,
         "dry_run": r.dry_run,
@@ -15,4 +16,5 @@ async def async_get_config_entry_diagnostics(hass, entry):
         "has_error": bool(r.error),
         "schedule_actions": len(r.plan),
         "pending_actions": len(r.plan) - r.cursor,
+        "execution": {key: execution[key] for key in ("counters", "pending", "cooldowns", "mismatches")},
     }

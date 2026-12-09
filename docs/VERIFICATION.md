@@ -1,6 +1,6 @@
 # Verification and known limitations
 
-The integration targets **Home Assistant Core 2026.7.2 / Python 3.14.6**. Development validation used those exact installed versions on macOS ARM64. It does not establish that the physical Raspberry Pi, Canary integration, household lights or hosted Home Assistant frontend have passed acceptance testing.
+The integration targets **Home Assistant Core 2026.7.2 / Python 3.14.6**. The 0.2.1 reliability suite uses those exact installed versions in a Linux development environment; earlier 0.2.0 validation also used macOS ARM64. It does not establish that the physical Raspberry Pi, Canary integration, household lights or hosted Home Assistant frontend have passed acceptance testing.
 
 ## Automated verification
 
@@ -12,7 +12,10 @@ Covered behavior includes:
 - Every configured resident independently cancels pending work on return, without cleanup commands; stale callbacks and a return during storage persistence cannot dispatch a new light action.
 - Unknown/unavailable residents, unsafe alarm states and legacy-enabled states prevent simulation.
 - Manual overrides, own-action context recognition, concurrent caps including unacknowledged commands, and a runtime maximum-on timer after the daily plan ends.
-- Service failures suspend subsequent execution; unload cleanup is idempotent.
+- Transient, persistent, generic integration and silent service failures are isolated by device, with bounded retry, confirmation, cooldown and recovery; unload cleanup is idempotent. Storage/invariant failures still suspend output.
+- Delayed reports, reported success despite a handler exception, service timeout, bounded global service concurrency, capacity changes during storage, and scheduler progress while another device is slow.
+- Return/unsafe/stop cancellation during delivery/backoff; opposite-goal supersession and expiry; late context-preserving/contextless replies; no false override on telemetry or reconnection; maximum-on OFF never reconciles back to ON.
+- Active-run timer rearming does not silently consume due actions; startup/resumption still does not replay missed actions.
 - Native installation, duplicate-entry prevention, options reload and platform unload against HA 2026.7.2.
 - Mixed light/switch selection and domain-correct dispatch, dry-run switch commands, mixed-target return cancellation, switch overrides and maximum-on timers, and shared concurrent limits. AOS's own controls are rejected even when renamed.
 - A committed real SQLite Recorder event read through the selected history API; chunked adapter calls use the verified flags and preserve five-minute boundary continuity.
@@ -24,8 +27,9 @@ Covered behavior includes:
 - Actual HTTP serving, Lovelace resource registration across reload, registry-based renamed controls and authenticated administrator/non-administrator WebSocket requests; invalid exploration inputs rejected.
 - Per-device heatmap denominators, censored durations, paired-day solar intervals, full saved-plan timelines, DST and read-only previews with no schedule/service side effects.
 - Transition matrix count normalization, bounded Other aggregation, blank unsupported rows, and automatic archive updates before model readiness without refitting the execution model.
+- Fresh execution diagnostics despite cached history, aggregate-only diagnostic exports, actual card rendering of error detail with HTML escaping, and confirmation points restricted to the saved plan.
 
-`TEST_RESULTS.txt` records the final test/lint run. Dependency deprecation warnings are reported without treating them as integration failures. The local 0.2.0 suite passes 83 tests. Hosted tests, HACS validation and hassfest are also configured; consult [GitHub Actions](https://github.com/mjahore/adaptive-occupancy-simulator/actions) for each subsequent commit's result.
+`TEST_RESULTS.txt` records the final test/lint run. Dependency deprecation warnings are reported without treating them as integration failures. Tests shorten real timeout/backoff durations rather than waiting minutes; service behavior is simulated against actual Core services/events. The HTTP fixture supplies loopback source-IP discovery for restricted environments while exercising the real HTTP server, authenticated WebSocket API and SQLite Recorder. Hosted tests, HACS validation and hassfest are also configured; consult [GitHub Actions](https://github.com/mjahore/adaptive-occupancy-simulator/actions) for each commit's result.
 
 ## Visual verification
 
@@ -71,7 +75,7 @@ The schedule file is written once per plan generation; consumed cursors and mode
 4. Check all seven views in the actual HA frontend, including mobile layout and actual entity-name collisions. Local component rendering and actual Core resource/API integration are tested separately; confirm the installed dashboard in your HA frontend.
 5. While genuinely away, enable dry-run AOS through the revised lifecycle and confirm plausible upcoming times/rooms, all interlocks, and no real AOS light calls.
 6. Verify that either resident's real arrival stops AOS without changing lights. The independent interlock must work even if the alarm/HVAC return sequence fails.
-7. Review an outside light change/automation conflict and its override pause. Some devices discard action context; confirm false overrides are acceptable.
+7. Review an outside light change/automation conflict and its override pause. Check Live Activity for requested/reported state, confirmations, retries and cooldowns, particularly for integrations that discard action context.
 8. During controlled away testing, verify reload persistence, no replay of missed actions, and normal behavior when entities reconnect. Check CPU, memory, storage and responsiveness on the Pi.
 9. Stop AOS, explicitly turn dry run off, and enable it again only when ready for supervised live testing.
 
@@ -83,7 +87,7 @@ The schedule file is written once per plan generation; consumed cursors and mode
 - Solar conditioning uses elevation plus local time and day type. There is no separate learned sunset-offset regression, holiday calendar or weather dependence. Semi-Markov fallback may pool across solar/day contexts and truncates empirical dwell at planning-block boundaries.
 - Model constraints and manual overrides alter the sampled distribution. No held-out statistical calibration or household realism study has been performed.
 - Physical commands already dispatched cannot be recalled. Stop, return, unsafe inputs and unloading never restore or turn off lights. This takes priority over maximum-on cleanup.
-- An unavailable device or competing automation can prevent a desired state. AOS does not verify physical lamp illumination. Context-losing devices can cause false manual overrides.
+- An unavailable device or competing automation can prevent a desired state despite retries. Confirmation means HA's entity report, which may itself be optimistic; AOS cannot verify physical illumination. Contextless physical changes matching an outstanding request can be indistinguishable from device feedback during its bounded response window. Contextless replies arriving outside that window can still cause conservative manual overrides.
 - Retention cannot recover purged Recorder data. Legacy automations with missing history reduce usable evidence; always-enabled legacy automations exclude their entire enabled period.
 - Daily model fitting does not reroll an existing plan automatically. Use Regenerate explicitly; new local days generate new plans. Startup imports retained history, while daily collection primarily uses AOS's own sampler.
 - Single household instance, up to 48 individual lights and lighting switches in total, English strings, and bounded native-sensor/activity previews. The visual timeline reads the full saved plan; the matrix displays eight frequent states plus Other. Explicit exclusions have no deletion UI in this release.

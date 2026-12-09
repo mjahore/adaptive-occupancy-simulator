@@ -308,4 +308,7 @@ async def dashboard_data(runtime, *, resample=False, day_offset=0, solar_shift=0
             "reasons": runtime.summary.get("counts", {}),
             "activity": list(runtime.log),
             "overrides": runtime.overrides.copy(),
+            # Execution state is live and must not use the five-minute
+            # historical analytics cache above.
+            "execution": runtime.execution_diagnostics(),
         }

@@ -3,6 +3,7 @@
 import shutil
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import pytest
 from homeassistant import loader
@@ -16,7 +17,14 @@ from custom_components.adaptive_occupancy_simulator.const import DOMAIN
 
 
 @pytest.fixture
-async def installed(hass, config, unused_tcp_port):
+async def installed(hass, config, unused_tcp_port, monkeypatch):
+    # HTTP stays real, including authentication and websocket traffic. Only host
+    # interface discovery is irrelevant to loopback tests and unavailable in
+    # restricted containers that forbid ifaddr's network ioctl.
+    monkeypatch.setattr(
+        "homeassistant.components.http.async_get_source_ip",
+        AsyncMock(return_value="127.0.0.1"),
+    )
     target = Path(hass.config.path("custom_components", DOMAIN))
     await hass.async_add_executor_job(shutil.copytree, Path("custom_components") / DOMAIN, target)
     loader.async_setup(hass)

@@ -1,24 +1,36 @@
-........................................................................ [ 86%]
-...........                                                              [100%]
+AOS 0.2.1 reliability validation — 2026-12-09
+Python 3.14.6; Home Assistant 2026.7.2; Linux x86_64
+Device services simulated; no physical household device was contacted.
+
+$ ruff check .
+All checks passed!
+$ ruff format --check .
+37 files already formatted
+$ node --check custom_components/adaptive_occupancy_simulator/www/aos-card.js
+Passed
+
+$ pytest -q
+........................................................................ [ 61%]
+..............................................                           [100%]
 =============================== warnings summary ===============================
-../../work/target/lib/python3.14/site-packages/homeassistant/components/http/__init__.py:347
-  <test-environment>/lib/python3.14/site-packages/homeassistant/components/http/__init__.py:347: DeprecationWarning: Inheritance class HomeAssistantApplication from web.Application is discouraged
+.venv/lib/python3.14/site-packages/homeassistant/components/http/__init__.py:347
+  /workspace/scratch/425170c72455/adaptive-occupancy-simulator/.venv/lib/python3.14/site-packages/homeassistant/components/http/__init__.py:347: DeprecationWarning: Inheritance class HomeAssistantApplication from web.Application is discouraged
     class HomeAssistantApplication(web.Application):
 
-../../work/target/lib/python3.14/site-packages/backoff/_decorator.py:201
-  <test-environment>/lib/python3.14/site-packages/backoff/_decorator.py:201: DeprecationWarning: 'asyncio.iscoroutinefunction' is deprecated and slated for removal in Python 3.16; use inspect.iscoroutinefunction() instead
+.venv/lib/python3.14/site-packages/backoff/_decorator.py:201
+  /workspace/scratch/425170c72455/adaptive-occupancy-simulator/.venv/lib/python3.14/site-packages/backoff/_decorator.py:201: DeprecationWarning: 'asyncio.iscoroutinefunction' is deprecated and slated for removal in Python 3.16; use inspect.iscoroutinefunction() instead
     if asyncio.iscoroutinefunction(target):
 
-../../work/target/lib/python3.14/site-packages/backoff/_async.py:11
-  <test-environment>/lib/python3.14/site-packages/backoff/_async.py:11: DeprecationWarning: 'asyncio.iscoroutinefunction' is deprecated and slated for removal in Python 3.16; use inspect.iscoroutinefunction() instead
+.venv/lib/python3.14/site-packages/backoff/_async.py:11
+  /workspace/scratch/425170c72455/adaptive-occupancy-simulator/.venv/lib/python3.14/site-packages/backoff/_async.py:11: DeprecationWarning: 'asyncio.iscoroutinefunction' is deprecated and slated for removal in Python 3.16; use inspect.iscoroutinefunction() instead
     if asyncio.iscoroutinefunction(coro_or_func):
 
-../../work/target/lib/python3.14/site-packages/backoff/_async.py:127
-  <test-environment>/lib/python3.14/site-packages/backoff/_async.py:127: DeprecationWarning: 'asyncio.iscoroutinefunction' is deprecated and slated for removal in Python 3.16; use inspect.iscoroutinefunction() instead
+.venv/lib/python3.14/site-packages/backoff/_async.py:127
+  /workspace/scratch/425170c72455/adaptive-occupancy-simulator/.venv/lib/python3.14/site-packages/backoff/_async.py:127: DeprecationWarning: 'asyncio.iscoroutinefunction' is deprecated and slated for removal in Python 3.16; use inspect.iscoroutinefunction() instead
     assert not asyncio.iscoroutinefunction(max_tries)
 
-../../work/target/lib/python3.14/site-packages/backoff/_async.py:128
-  <test-environment>/lib/python3.14/site-packages/backoff/_async.py:128: DeprecationWarning: 'asyncio.iscoroutinefunction' is deprecated and slated for removal in Python 3.16; use inspect.iscoroutinefunction() instead
+.venv/lib/python3.14/site-packages/backoff/_async.py:128
+  /workspace/scratch/425170c72455/adaptive-occupancy-simulator/.venv/lib/python3.14/site-packages/backoff/_async.py:128: DeprecationWarning: 'asyncio.iscoroutinefunction' is deprecated and slated for removal in Python 3.16; use inspect.iscoroutinefunction() instead
     assert not asyncio.iscoroutinefunction(jitter)
 
 tests/test_integration.py::test_full_setup_options_reload_and_unload
@@ -26,19 +38,14 @@ tests/test_integration.py::test_native_setup_with_only_lighting_switches
 tests/test_integration.py::test_real_recorder_query[light.kitchen]
 tests/test_integration.py::test_real_recorder_query[switch.table_lamp]
 tests/test_integration.py::test_visual_resource_controls_and_authenticated_api
-  <test-environment>/lib/python3.14/site-packages/homeassistant/components/http/__init__.py:432: NotAppKeyWarning: It is recommended to use web.AppKey instances for keys.
+  /workspace/scratch/425170c72455/adaptive-occupancy-simulator/.venv/lib/python3.14/site-packages/homeassistant/components/http/__init__.py:432: NotAppKeyWarning: It is recommended to use web.AppKey instances for keys.
   https://docs.aiohttp.org/en/stable/web_advanced.html#application-s-config
     self.app["hass"] = self.hass  # For backwards compatibility
 
 tests/test_integration.py::test_visual_resource_controls_and_authenticated_api
-  <test-environment>/lib/python3.14/site-packages/homeassistant/components/http/auth.py:260: NotAppKeyWarning: It is recommended to use web.RequestKey instances for keys.
+  /workspace/scratch/425170c72455/adaptive-occupancy-simulator/.venv/lib/python3.14/site-packages/homeassistant/components/http/auth.py:260: NotAppKeyWarning: It is recommended to use web.RequestKey instances for keys.
   https://docs.aiohttp.org/en/stable/web_advanced.html#request-s-storage
     request[KEY_AUTHENTICATED] = authenticated
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-83 passed, 11 warnings in 1.08s
-
-Python 3.14.6 / Home Assistant Core 2026.7.2, macOS ARM64.
-ruff check: passed. ruff format --check: 34 files formatted.
-Bundled JavaScript: node --check passed.
-Light/switch services are simulated; no real household devices contacted.
+118 passed, 11 warnings in 3.64s

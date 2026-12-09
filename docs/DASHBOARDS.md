@@ -1,6 +1,8 @@
 # Install or update the seven-view dashboard
 
-`dashboards/aos.yaml` is the visual dashboard. Its single custom card is bundled with AOS 0.2.0; no additional HACS frontend repository or chart library is required. Household data is fetched locally through an administrator-only Home Assistant WebSocket command. Sign in as a Home Assistant administrator to use these views.
+`dashboards/aos.yaml` is the visual dashboard. Its single custom card is bundled with AOS 0.2.x; no additional HACS frontend repository or chart library is required. Household data is fetched locally through an administrator-only Home Assistant WebSocket command. Sign in as a Home Assistant administrator to use these views.
+
+**Upgrading an existing 0.2.0 dashboard to 0.2.1:** update AOS, restart HA and refresh the frontend. Keep the existing dashboard YAML. The remaining setup steps apply to a new dashboard or an upgrade from 0.1.x.
 
 1. Update AOS in HACS and restart Home Assistant.
 2. Refresh the browser (or reload the Companion app frontend).
@@ -14,7 +16,7 @@ HACS updates integration files; it does not replace previously pasted dashboard 
 
 In normal storage mode AOS automatically adds or updates this module resource:
 
-`/aos-dashboard/aos-card.js?v=0.2.0`
+`/aos-dashboard/aos-card.js?v=0.2.1`
 
 If the page says **Custom element doesn't exist: aos-dashboard-card**, check **Settings → Dashboards → Resources** (advanced mode may be needed), add the URL above with type **JavaScript module** if missing, then refresh. Avoid duplicate entries for the same path.
 
@@ -23,7 +25,7 @@ For YAML-managed resources, merge this into the existing `lovelace:` configurati
 ```yaml
 lovelace:
   resources:
-    - url: /aos-dashboard/aos-card.js?v=0.2.0
+    - url: /aos-dashboard/aos-card.js?v=0.2.1
       type: module
 ```
 
@@ -46,9 +48,9 @@ Copy the dashboard file into `/config/dashboards/aos.yaml`. Merge these examples
 
 | View | Contents |
 |---|---|
-| Overview | Native controls, readiness, today's gold timeline, hourly heatmap, solar bars |
-| Live Activity | Recent decisions, skip reasons, manual overrides and Stop |
-| Schedule | Full saved daily plan, blue current-time line, sunrise/sunset markers, tomorrow's provisional preview and synthetic-day explorer |
+| Overview | Native controls, readiness, execution health, today's gold timeline, hourly heatmap, solar bars |
+| Live Activity | Requested/reported device state, confirmations, retries, errors, cooldowns, recent decisions, overrides and Stop |
+| Schedule | Full saved plan with recent confirmation points, execution health, current-time/sun markers, tomorrow's provisional preview and synthetic-day explorer |
 | Learning | All/weekday/weekend heatmaps, per-device usable dates, import diagnostics, coverage, complete observed on durations |
 | History & Exclusions | Per-entity missing history, archived reason counts and explicit exclusions |
 | Model Diagnostics | Observed transition probability matrix, counts, dwell durations, solar association and model evidence |
@@ -58,7 +60,11 @@ Charts use Home Assistant's configured timezone. They handle 23/25-hour DST days
 
 ## What the charts mean
 
-**Saved plan:** gold bars are desired on periods, capped at the maximum-on limit. Faded bars are elapsed planned time, not confirmed execution. Interlocks, unavailable devices and manual overrides can skip commands. The display includes the full day, beyond the native sensor's 40-action preview. Choose Show full day for morning activity.
+**Saved plan:** gold bars are desired on periods, capped at the maximum-on limit. Faded bars are elapsed planned time, not confirmed execution. Interlocks, unavailable devices and manual overrides can skip commands. Green points identify recent confirmations of HA's reported state: filled for on, hollow for off. These points come from the bounded activity log; they are not continuous measured on periods or independent proof of physical illumination. The display includes the full day, beyond the native sensor's 40-action preview. Choose Show full day for morning activity.
+
+**Execution health and Live Activity:** a service attempt is counted when AOS sends an on/off request. `called` means the handler returned; `confirmed` means HA reports the requested state. A device can be waiting for a report, in retry backoff, unavailable, waiting for dwell/capacity, in manual override, confirmed, or in cooldown. After three failed attempts it gets a 15-minute cooldown while other devices continue. An opposite scheduled action supersedes the old intention and cooldown. AOS only retries while the intention is current and all interlocks permit it. Stopped/expired devices have no active requested target even if a previous error/cooldown is still shown.
+
+Counters show attempts, confirmations, retries, exhausted failure bursts and recoveries since this runtime loaded; they are not lifetime totals or unique-device counts. Current per-device diagnostics refresh independently of the five-minute historical chart cache. Native Activity sensor attributes keep aggregate counters rather than the full device table, and downloaded diagnostics omit device IDs/error text from the execution summary. Execution counters reset on reload; the existing bounded activity log persists.
 
 **Tomorrow and synthetic days:** these are read-only model samples. Resampling and shifting solar conditioning never replace the saved plan, change authorization or call lights. Preview uses at least two observed dates per target; actual plans still use the configured minimum (default seven). The solar slider shifts conditioning and displayed preview markers by up to two hours; it does not change the real sunset or training data. Selecting a different day clears the sample until you resample. Tomorrow's eventual saved plan can differ. Dinner, bedtime and movement between rooms are not inferred.
 

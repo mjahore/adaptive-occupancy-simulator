@@ -12,6 +12,16 @@ from custom_components.adaptive_occupancy_simulator.const import settings
 from custom_components.adaptive_occupancy_simulator.runtime import Runtime
 
 
+@pytest.fixture(autouse=True)
+def delivery_timeouts(monkeypatch):
+    """Keep real asynchronous retry/confirmation tests fast without mocking waits."""
+    from custom_components.adaptive_occupancy_simulator import execution
+
+    monkeypatch.setattr(execution, "SERVICE_TIMEOUT", 0.12)
+    monkeypatch.setattr(execution, "CONFIRM_TIMEOUT", 0.04)
+    monkeypatch.setattr(execution, "RETRY_DELAYS", (0.01, 0.02))
+
+
 @pytest.fixture
 def config():
     return settings(

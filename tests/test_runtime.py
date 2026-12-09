@@ -21,11 +21,17 @@ async def test_dry_run_and_live_dispatch(runtime, hass, dry):
     ready(runtime)
     runtime.dry_run = dry
     calls = []
-    hass.services.async_register("light", "turn_on", lambda call: calls.append(call))
+
+    async def turn_on(call):
+        calls.append(call)
+        hass.states.async_set(call.data["entity_id"], "on", context=call.context)
+
+    hass.services.async_register("light", "turn_on", turn_on)
     action = Action(int(runtime.now().timestamp()), "light.kitchen", True, "bootstrap")
     await runtime.dispatch(action, runtime.generation)
+    await runtime.executor.wait_idle()
     assert len(calls) == (0 if dry else 1)
-    assert runtime.log[0]["result"] == ("would_call" if dry else "called")
+    assert runtime.log[0]["result"] == ("would_call" if dry else "confirmed")
 
 
 @pytest.mark.parametrize("person", ["person.resident_one", "person.resident_two"])
@@ -68,6 +74,7 @@ async def test_return_during_persistence_blocks_dispatch(runtime, hass):
     await asyncio.sleep(0)
     resume.set()
     await task
+    await runtime.executor.wait_idle()
     assert calls == []
 
 
@@ -88,6 +95,7 @@ async def test_interlocks_and_stale_generation(runtime, hass, entity, state):
     token = runtime.generation
     hass.states.async_set(entity, state)
     await runtime.dispatch(Action(0, "light.kitchen", True, "bootstrap"), token)
+    await runtime.executor.wait_idle()
     assert not calls
 
 
@@ -105,6 +113,7 @@ async def test_manual_override_and_own_context(runtime, hass):
     runtime.dry_run = False
     hass.services.async_register("light", "turn_on", lambda call: calls.append(call))
     await runtime.dispatch(Action(0, "light.kitchen", True, "bootstrap"), runtime.generation)
+    await runtime.executor.wait_idle()
     assert not calls
     assert runtime.log[0]["result"] == "skipped_override"
 
@@ -156,8 +165,14 @@ async def test_maximum_on_timer_without_remaining_plan(runtime, hass):
     hass.states.async_set("light.kitchen", "on", context=own)
     runtime.live_on_since["light.kitchen"] = runtime.now().timestamp() - 200 * 60
     calls = []
-    hass.services.async_register("light", "turn_off", lambda call: calls.append(call))
+
+    async def turn_off(call):
+        calls.append(call)
+        hass.states.async_set(call.data["entity_id"], "off", context=call.context)
+
+    hass.services.async_register("light", "turn_off", turn_off)
     await runtime._execute_due(runtime.generation)
+    await runtime.executor.wait_idle()
     assert len(calls) == 1
     assert calls[0].data["entity_id"] == "light.kitchen"
     assert "light.kitchen" not in runtime.live_on_since
@@ -168,14 +183,23 @@ async def test_cap_includes_commands_not_yet_acknowledged(runtime, hass):
     runtime.dry_run = False
     runtime.config["maximum_lights_on"] = 1
     calls = []
-    hass.services.async_register("light", "turn_on", lambda call: calls.append(call))
+
+    async def turn_on(call):
+        calls.append(call)
+        await asyncio.sleep(0.01)
+        hass.states.async_set(call.data["entity_id"], "on", context=call.context)
+
+    hass.services.async_register("light", "turn_on", turn_on)
     for entity in runtime.config["lights"]:
-        await runtime.dispatch(Action(0, entity, True, "bootstrap"), runtime.generation)
+        await runtime.dispatch(
+            Action(int(runtime.now().timestamp()), entity, True, "bootstrap"), runtime.generation
+        )
+    await runtime.executor.wait_idle()
     assert len(calls) == 1
-    assert runtime.log[0]["result"] == "skipped_limit"
+    assert any(item["result"] == "skipped_limit" for item in runtime.log)
 
 
-async def test_service_error_suspends_future_execution(runtime, hass):
+async def test_service_error_does_not_suspend_future_execution(runtime, hass):
     ready(runtime)
     runtime.dry_run = False
 
@@ -185,8 +209,9 @@ async def test_service_error_suspends_future_execution(runtime, hass):
     hass.services.async_register("light", "turn_on", fail)
     runtime.plan = [Action(int(runtime.now().timestamp()), "light.kitchen", True, "bootstrap")]
     await runtime._execute_due(runtime.generation)
-    assert runtime.status == "error"
-    assert runtime.action_timer is None
+    await runtime.executor.wait_idle()
+    assert runtime.status == "simulating" and not runtime.error
+    assert any(item["result"] == "device_failed" for item in runtime.log)
 
 
 async def test_persistent_restore_rechecks_presence(runtime, hass):

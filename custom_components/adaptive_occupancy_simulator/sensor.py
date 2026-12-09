@@ -74,4 +74,11 @@ class AOSSensor(AOSEntity, SensorEntity):
             return r.summary
         if self.key == "model":
             return r.model.diagnostics() if r.model else {"ready": False}
-        return {"recent": list(r.log)[:25], "overrides": r.overrides}
+        execution = r.execution_diagnostics()
+        return {
+            "recent": list(r.log)[:25],
+            "overrides": r.overrides,
+            # The complete per-device report belongs in the local dashboard,
+            # not in every Recorder update of this native sensor.
+            "execution": {key: execution[key] for key in ("counters", "pending", "cooldowns", "mismatches")},
+        }

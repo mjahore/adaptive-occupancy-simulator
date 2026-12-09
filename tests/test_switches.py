@@ -35,10 +35,20 @@ async def test_switch_dispatch_uses_correct_service(runtime, hass, dry_run, on):
     ready(runtime)
     runtime.dry_run = dry_run
     calls = []
+
+    async def handle_service(call):
+        calls.append(call)
+        hass.states.async_set(
+            call.data["entity_id"], "on" if call.service == "turn_on" else "off", context=call.context
+        )
+
     for domain in ("light", "switch"):
         for service in ("turn_on", "turn_off"):
-            hass.services.async_register(domain, service, lambda call: calls.append(call))
-    await runtime.dispatch(Action(0, "switch.table_lamp", on, "bootstrap"), runtime.generation)
+            hass.services.async_register(domain, service, handle_service)
+    await runtime.dispatch(
+        Action(int(runtime.now().timestamp()), "switch.table_lamp", on, "bootstrap"), runtime.generation
+    )
+    await runtime.executor.wait_idle()
     if dry_run:
         assert calls == []
         assert runtime.log[0]["result"] == "would_call"
@@ -66,6 +76,7 @@ async def test_return_cancels_mixed_schedule_without_changing_targets(runtime, h
     hass.states.async_set("person.resident_one", "home")
     await hass.async_block_till_done()
     await runtime.dispatch(runtime.plan[-1], runtime.generation)
+    await runtime.executor.wait_idle()
     assert not runtime.enabled and runtime.action_timer is None
     assert calls == []
     assert hass.states.get("switch.table_lamp").state == "on"
@@ -85,6 +96,7 @@ async def test_manual_switch_change_blocks_simulator(runtime, hass):
     calls = []
     hass.services.async_register("switch", "turn_on", lambda call: calls.append(call))
     await runtime.dispatch(Action(0, "switch.table_lamp", True, "bootstrap"), runtime.generation)
+    await runtime.executor.wait_idle()
     assert not calls
     assert runtime.log[0]["result"] == "skipped_override"
 
@@ -98,6 +110,7 @@ async def test_light_and_switch_share_cap(runtime, hass):
     calls = []
     hass.services.async_register("switch", "turn_on", lambda call: calls.append(call))
     await runtime.dispatch(Action(0, "switch.table_lamp", True, "bootstrap"), runtime.generation)
+    await runtime.executor.wait_idle()
     assert not calls
     assert runtime.log[0]["result"] == "skipped_limit"
 
@@ -111,8 +124,14 @@ async def test_switch_maximum_on_timer(runtime, hass):
     await hass.async_block_till_done()
     runtime.live_on_since["switch.table_lamp"] = runtime.now().timestamp() - 200 * 60
     calls = []
-    hass.services.async_register("switch", "turn_off", lambda call: calls.append(call))
+
+    async def turn_off(call):
+        calls.append(call)
+        hass.states.async_set(call.data["entity_id"], "off", context=call.context)
+
+    hass.services.async_register("switch", "turn_off", turn_off)
     await runtime._execute_due(runtime.generation)
+    await runtime.executor.wait_idle()
     assert len(calls) == 1
     assert calls[0].domain == "switch" and calls[0].service == "turn_off"
     assert "switch.table_lamp" not in runtime.live_on_since

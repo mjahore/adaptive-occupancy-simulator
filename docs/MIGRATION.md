@@ -40,3 +40,14 @@ No further away/return script changes are required if you already completed the 
 Update through HACS and restart HA. The archive schema upgrades automatically, preserving complete history and exclusions. Use Import history to recover known-device evidence from retained intervals previously rejected as `light_unknown`; imported history and current live sampling now support partial masks. `legacy_unknown` remains excluded. Existing configuration and live/dry-run authorization are preserved when configuration is unchanged; updating does not itself enable AOS.
 
 Replace your pasted dashboard configuration with the new `dashboards/aos.yaml`, then refresh the frontend. The old built-in-card layout is available as `dashboards/aos-classic.yaml`, with the regenerate button reference corrected. See [dashboard instructions](DASHBOARDS.md). If reverting to 0.1.x, also restore the pre-upgrade AOS storage backup: the older archive reader does not understand the added columns. Do not restore or delete Recorder's database for this purpose.
+
+## Upgrade from 0.2.0 to 0.2.1
+
+This is an execution reliability update. The learning model, archive schema, configuration fingerprint and saved-plan format are unchanged. Existing training data and settings are preserved; there is no need to remove/re-add AOS, reset learning or change your away/return scripts.
+
+1. Update Adaptive Occupancy Simulator to **v0.2.1** in HACS, then restart Home Assistant.
+2. Refresh the browser or reload the Companion app frontend to load the versioned card. Existing 0.2.0 dashboard YAML works unchanged. Storage-mode resources update automatically; YAML-managed resources should use `/aos-dashboard/aos-card.js?v=0.2.1`.
+3. Open **Live Activity**. Requested/reported state, attempts, confirmations, errors and cooldowns are visible per selected device. Gold bars remain planned activity, with recent confirmations shown as points.
+4. Check the existing enable/dry-run settings before your next trip. Updating preserves authorization and does not itself enable AOS. At home, the independent resident interlock keeps simulation disabled. The existing Away Mode script can enable it when you leave.
+
+Execution counters and current-intention diagnostics begin fresh after reload; the bounded activity log persists. As before, the scheduler resumes with future plan events and does not immediately replay lighting events missed during the restart. Do not regenerate or retrain solely to apply this fix. To roll back this patch release, stop AOS, select 0.2.0 in HACS and restart; the storage format is compatible.
