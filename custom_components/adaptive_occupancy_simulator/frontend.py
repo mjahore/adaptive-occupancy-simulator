@@ -1,4 +1,4 @@
-"""Bundled visual card, versioned Lovelace resource and authenticated read-only API."""
+"""Bundled card and administrator-only dashboard/preferences APIs."""
 
 import logging
 from pathlib import Path
@@ -10,6 +10,7 @@ from homeassistant.components.lovelace.const import LOVELACE_DATA
 from homeassistant.components.lovelace.resources import ResourceStorageCollection
 
 from .const import DOMAIN, VERSION
+from .preferences import PreferencesConflict
 from .visuals import dashboard_data
 
 _LOGGER = logging.getLogger(__name__)
@@ -22,6 +23,7 @@ async def async_setup_frontend(hass):
         [StaticPathConfig(CARD_PATH, str(Path(__file__).parent / "www" / "aos-card.js"), False)]
     )
     websocket_api.async_register_command(hass, websocket_dashboard)
+    websocket_api.async_register_command(hass, websocket_preferences)
     resources = hass.data[LOVELACE_DATA].resources
     if isinstance(resources, ResourceStorageCollection):
         await resources.async_get_info()
@@ -65,3 +67,45 @@ async def websocket_dashboard(hass, connection, msg):
         connection.send_error(msg["id"], "reloaded", "AOS configuration changed. Refresh the dashboard.")
         return
     connection.send_result(msg["id"], result)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/set_preferences",
+        vol.Required("expected_revision"): vol.All(int, vol.Range(min=0)),
+        vol.Optional("light_biases"): dict,
+        vol.Optional("door_sensors"): list,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def websocket_preferences(hass, connection, msg):
+    """Save optional planning/observation settings; never authorize light output."""
+    entries = [
+        e
+        for e in hass.config_entries.async_entries(DOMAIN)
+        if hasattr(e, "runtime_data") and not e.runtime_data.closed
+    ]
+    if len(entries) != 1:
+        connection.send_error(msg["id"], "not_loaded", "AOS is not loaded. Check Devices & services.")
+        return
+    try:
+        result = await entries[0].runtime_data.preferences.async_update(
+            expected_revision=msg["expected_revision"],
+            light_biases=msg.get("light_biases"),
+            door_sensors=msg.get("door_sensors"),
+        )
+    except PreferencesConflict as err:
+        connection.send_error(msg["id"], "preferences_conflict", str(err))
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid_preferences", str(err))
+    except RuntimeError as err:
+        connection.send_error(msg["id"], "reloaded", str(err))
+    except Exception as err:
+        connection.send_error(
+            msg["id"],
+            "preferences_save_failed",
+            f"Preferences were not saved ({type(err).__name__}). Previous settings remain active.",
+        )
+    else:
+        connection.send_result(msg["id"], {"preferences": result})

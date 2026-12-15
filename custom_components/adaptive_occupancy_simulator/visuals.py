@@ -197,7 +197,7 @@ def day_chart(runtime, day, actions, *, kind, solar_shift=0):
     }
 
 
-def preview_chart(runtime, model, day, seed, solar_shift=0):
+def preview_chart(runtime, model, day, seed, solar_shift=0, light_biases=None, preferences_revision=0):
     """Use the real model with a private seed; never replace runtime.plan or its cursor."""
     start = int(datetime.combine(day, time.min, runtime.tz).timestamp())
     end = int(datetime.combine(day + timedelta(days=1), time.min, runtime.tz).timestamp())
@@ -208,13 +208,15 @@ def preview_chart(runtime, model, day, seed, solar_shift=0):
             instant = datetime.fromtimestamp(stamp, UTC) - timedelta(minutes=solar_shift)
             solar = round(elevation(runtime.observer, instant), 2)
         targets.append(Frame(stamp, 0, minute, weekend, solar))
-    trajectory = model.generate(targets, seed, preview=True) if model else []
+    trajectory = model.generate(targets, seed, preview=True, light_biases=light_biases) if model else []
     actions = constrain(trajectory, runtime.config["lights"], runtime.config, seed)
     result = day_chart(runtime, day, actions, kind="exploration", solar_shift=solar_shift)
     result["seed"] = seed
     result["solar_shift"] = solar_shift
     result["supported_slots"] = sum(mask is not None for _, mask, _ in trajectory)
     result["total_slots"] = len(targets)
+    result["light_biases"] = dict(light_biases or {})
+    result["preferences_revision"] = preferences_revision
     return result
 
 
@@ -227,6 +229,9 @@ async def dashboard_data(runtime, *, resample=False, day_offset=0, solar_shift=0
         model = runtime.model
         now = runtime.now()
         today = now.astimezone(runtime.tz).date()
+        seed = runtime.seed
+        light_biases = runtime.preferences.light_biases.copy()
+        preferences_revision = runtime.preferences.revision
         if resample:
             # Only the result of this request changes, even when live simulation is enabled.
             return await runtime.hass.async_add_executor_job(
@@ -236,15 +241,30 @@ async def dashboard_data(runtime, *, resample=False, day_offset=0, solar_shift=0
                 today + timedelta(days=day_offset),
                 random.SystemRandom().randrange(2**53),
                 solar_shift,
+                light_biases,
+                preferences_revision,
             )
-        cache_key = (id(model), runtime.seed, today.isoformat(), int(now.timestamp()) // 300)
+        cache_key = (
+            id(model),
+            seed,
+            today.isoformat(),
+            int(now.timestamp()) // 300,
+            tuple(sorted(light_biases.items())),
+        )
         if runtime.visual_cache is None or runtime.visual_cache[0] != cache_key:
 
             def calculate():
                 frames = runtime.archive.read()
                 return (
                     summarize(frames, runtime.config["lights"], runtime.tz),
-                    preview_chart(runtime, model, today + timedelta(days=1), runtime.seed + 1),
+                    preview_chart(
+                        runtime,
+                        model,
+                        today + timedelta(days=1),
+                        seed + 1,
+                        light_biases=light_biases,
+                        preferences_revision=preferences_revision,
+                    ),
                     transition_matrix(model, runtime.config["lights"], frames=frames),
                 )
 
@@ -311,4 +331,11 @@ async def dashboard_data(runtime, *, resample=False, day_offset=0, solar_shift=0
             # Execution state is live and must not use the five-minute
             # historical analytics cache above.
             "execution": runtime.execution_diagnostics(),
+            "preferences": runtime.preferences.snapshot(),
+            "plan_preferences": {
+                "light_biases": {e: runtime.plan_light_biases.get(e, 0.0) for e in runtime.config["lights"]},
+                "matches_current": runtime.plan_light_biases == runtime.preferences.light_biases,
+            },
+            "door_activity": runtime.door_activity.snapshot(),
+            "door_candidates": runtime.door_activity.candidates(),
         }

@@ -41,6 +41,20 @@ Update through HACS and restart HA. The archive schema upgrades automatically, p
 
 Replace your pasted dashboard configuration with the new `dashboards/aos.yaml`, then refresh the frontend. The old built-in-card layout is available as `dashboards/aos-classic.yaml`, with the regenerate button reference corrected. See [dashboard instructions](DASHBOARDS.md). If reverting to 0.1.x, also restore the pre-upgrade AOS storage backup: the older archive reader does not understand the added columns. Do not restore or delete Recorder's database for this purpose.
 
+## Upgrade from 0.2.x to 0.3.0
+
+This update adds optional lighting preferences and door logging. It preserves the archive, configuration fingerprint, current plan/cursor and enable/dry-run authorization. Zero is the default for every slider, and the initial door selection is empty. There is no reset, reimport or required change to away/return scripts.
+
+1. Update Adaptive Occupancy Simulator to **v0.3.0** in HACS and restart Home Assistant.
+2. Refresh the browser or Companion app frontend. Storage-mode resource registration updates automatically. YAML-managed resources should use `/aos-dashboard/aos-card.js?v=0.3.0`.
+3. Open **Lighting preferences** or **Door activity** from Overview/Settings. Existing 0.2.x dashboard YAML works. For dedicated top-level tabs, optionally replace the raw configuration with `dashboards/aos.yaml`, preserving any custom layout first.
+4. Save slider adjustments, then inspect **Schedule → Resample preview**. The saved execution plan retains the values used when it was generated. **Replace saved plan** applies new preferences to today's plan explicitly; future daily plans use saved values automatically.
+5. In Door activity, select your contacts/garage covers and choose **Save monitored doors**. New open/close reports are logged while AOS is enabled, including dry run. Review the panel's current state and events; it does not issue door commands.
+
+The new `.storage/adaptive_occupancy_simulator.preferences.<entry_id>` and `.storage/adaptive_occupancy_simulator.doors.<entry_id>` files should be included with the existing AOS files in backups. No changes to Recorder configuration are needed. Learning and the observed transition matrix continue to reflect actual history.
+
+To roll back to 0.2.1, stop AOS, select 0.2.1 in HACS and restart. The archive and existing plan remain readable; the optional new stores are ignored by 0.2.1. Remove the two new views from pasted YAML or restore the prior dashboard YAML because the older card does not recognize them. A plan already generated using a bias remains that saved plan until regeneration; older versions generate subsequent plans at baseline.
+
 ## Upgrade from 0.2.0 to 0.2.1
 
 This is an execution reliability update. The learning model, archive schema, configuration fingerprint and saved-plan format are unchanged. Existing training data and settings are preserved; there is no need to remove/re-add AOS, reset learning or change your away/return scripts.

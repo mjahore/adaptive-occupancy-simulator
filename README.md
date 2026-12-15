@@ -17,7 +17,7 @@ AOS never arms your alarm, changes HVAC, locks a door or sends a notification. Y
 3. Open **Settings → Devices & services → Add integration → Adaptive Occupancy Simulator**.
 4. Select residents, Canary and the individual lights or lighting switches (`light.*` and `switch.*`, including smart plugs powering lamps). Keep exterior/security lighting separate. Confirm every legacy vacation lighting automation is selected as a historical sentinel.
 5. Keep dry run on. Let the automatic Recorder import finish, review Learning and History, and follow the [migration guide](docs/MIGRATION.md) before editing the production scripts.
-6. Add the [seven-view dashboard](dashboards/aos.yaml) using the [dashboard instructions](docs/DASHBOARDS.md).
+6. Add the [nine-view dashboard](dashboards/aos.yaml) using the [dashboard instructions](docs/DASHBOARDS.md).
 
 Configuration is native: no integration YAML, AppDaemon, MQTT, cloud account or additional Python packages are required. The visual dashboard uses a card bundled with AOS; no separate frontend download is needed. A classic dashboard using only built-in cards is also included.
 
@@ -31,13 +31,17 @@ Configuration is native: no integration YAML, AppDaemon, MQTT, cloud account or 
 - Persistent daily plans, consumed-action cursor, mode and manual overrides. Missed commands are skipped after reload/restart.
 - Conservative interlocks, concurrent-light and dwell limits, manual override pauses, bounded logs and privacy-reduced diagnostics.
 - Independent device delivery, state confirmation, bounded retries and cooldowns. One unresponsive device does not stop the household schedule.
-- Seven visual dashboard views with gold lighting timelines, hourly heatmaps, a transition probability matrix, solar association bars and a read-only synthetic-day explorer. Native controls and a classic built-in-card dashboard remain available.
+- Nine visual dashboard views with lighting timelines, hourly heatmaps, a transition probability matrix, solar association bars, a read-only synthetic-day explorer, lighting preferences and door activity. Native controls and a classic built-in-card dashboard remain available.
+- Per-light likelihood sliders: 0.0 keeps the learned baseline, positive values favor patterns using that light, and negative values reduce their weight. Schedules remain stochastic; saving preferences does not replace today's plan.
+- An optional door journal for selected contacts and garage/door covers, recording the latest 500 reported open/close changes while AOS is enabled, including dry runs.
 - Partial-history learning: an unknown light removes only its own observations. Known devices can form a provisional baseline, refined by complete joint history as it accumulates.
 - Per-entity Recorder import diagnostics, migration and rollback instructions.
 
-## Updating to 0.2.1
+## Updating to 0.3.0
 
-Update AOS through HACS, restart Home Assistant, then refresh the browser or Companion app frontend. Existing 0.2.0 dashboards gain the new execution diagnostics automatically; their YAML and your away/return scripts need no changes. Your training archive, learning algorithms, configuration and saved plan are preserved. The update itself does not enable AOS or change dry-run authorization. See [upgrade instructions](docs/MIGRATION.md#upgrade-from-020-to-021).
+Update AOS through HACS, restart Home Assistant, then refresh the browser or Companion app frontend. Existing 0.2.x dashboards gain **Lighting preferences** and **Door activity** buttons in Overview/Settings. To add dedicated top-level tabs, optionally replace the pasted configuration with the updated [dashboard YAML](dashboards/aos.yaml). Your archive, configuration, saved plan and away/return scripts are preserved. The update itself does not enable AOS or change dry-run authorization. See [upgrade instructions](docs/MIGRATION.md#upgrade-from-02x-to-030).
+
+All sliders start at **0.0**, and no doors are monitored until selected. Save adjustments in Lighting preferences, then use Schedule's **Resample preview** to inspect a new random sample. Future daily plans use saved adjustments; **Replace saved plan** explicitly applies them to today's plan. In Door activity, select contacts and choose **Save monitored doors**. No YAML or new helper entities are needed for these settings.
 
 Open **Live Activity** to compare each device's requested and reported state, confirmation, retries and cooldown. Gold schedule bars remain the plan; green points mark recent confirmations of Home Assistant's reported state. A successful service call alone is not confirmation. See [dashboard semantics](docs/DASHBOARDS.md).
 

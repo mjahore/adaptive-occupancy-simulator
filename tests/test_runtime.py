@@ -245,7 +245,9 @@ async def test_daily_plan_persists_separately_and_restores_cursor(runtime, hass)
     ready(runtime)
     runtime.plan_day = ""
     future = int(runtime.now().timestamp()) + 300
-    runtime._make_plan = lambda day, seed: [Action(future, "light.kitchen", True, "bootstrap")]
+    runtime._make_plan = lambda day, seed, light_biases=None: [
+        Action(future, "light.kitchen", True, "bootstrap")
+    ]
     await runtime.generate_plan()
     plan = list(runtime.plan)
     await runtime.shutdown()

@@ -1,6 +1,6 @@
 # Verification and known limitations
 
-The integration targets **Home Assistant Core 2026.7.2 / Python 3.14.6**. The 0.2.1 reliability suite uses those exact installed versions in a Linux development environment; earlier 0.2.0 validation also used macOS ARM64. It does not establish that the physical Raspberry Pi, Canary integration, household lights or hosted Home Assistant frontend have passed acceptance testing.
+The integration targets **Home Assistant Core 2026.7.2 / Python 3.14.6**. The 0.3.0 suite uses those exact installed versions in a Linux development environment, including all 0.2.1 reliability regressions; earlier 0.2.0 validation also used macOS ARM64. It does not establish that the physical Raspberry Pi, Canary integration, household lights or hosted Home Assistant frontend have passed acceptance testing.
 
 ## Automated verification
 
@@ -28,12 +28,19 @@ Covered behavior includes:
 - Per-device heatmap denominators, censored durations, paired-day solar intervals, full saved-plan timelines, DST and read-only previews with no schedule/service side effects.
 - Transition matrix count normalization, bounded Other aggregation, blank unsupported rows, and automatic archive updates before model readiness without refitting the execution model.
 - Fresh execution diagnostics despite cached history, aggregate-only diagnostic exports, actual card rendering of error detail with HTML escaping, and confirmation points restricted to the saved plan.
+- Exact pre-feature seeded trajectories at zero bias; positive/negative sampling shifts in bootstrap, semi-Markov and partial models; bounded weights, deterministic seeds and unchanged learned data, eligibility, unknown masks, readiness and limits.
+- Persistent preferences associated with entity IDs, neutral defaults, stale revision protection, strict value validation, actual swallowed filesystem errors, old-plan upgrade compatibility and edits during background generation or unload.
+- Real authenticated preference writes restricted to administrators; saves never enable AOS, change dry run, reroll a plan or call devices. Card tests exercise slider events, draft persistence, Save/Discard, conflicts, rollback/load-warning recovery, stale-response handling, navigation and HTML escaping.
+- Actual door/cover state events during enabled dry-run and safety-paused operation; no events while disabled/after return, no invented initial/reconnection events, preserved moving-cover baselines, queued-event filtering and no lighting/training effects.
+- The latest 500 door events across real Store reload; failed and overlapping writes, shutdown FINAL_WRITE, and a deliberately blocked filesystem worker proving unload cannot overwrite newer events with an older journal.
 
 `TEST_RESULTS.txt` records the final test/lint run. Dependency deprecation warnings are reported without treating them as integration failures. Tests shorten real timeout/backoff durations rather than waiting minutes; service behavior is simulated against actual Core services/events. The HTTP fixture supplies loopback source-IP discovery for restricted environments while exercising the real HTTP server, authenticated WebSocket API and SQLite Recorder. Hosted tests, HACS validation and hassfest are also configured; consult [GitHub Actions](https://github.com/mjahore/adaptive-occupancy-simulator/actions) for each commit's result.
 
 ## Visual verification
 
 The actual bundled card was rendered in a local browser using synthetic observations produced by the real analytics/model backend. The fixture is labelled example data and connects to no household device. Overview, schedule sampling, filters, matrix, learning/report, activity, history and settings were inspected; narrow-screen chart scrolling was checked. This is component rendering validation, not full end-to-end acceptance in the user's HAOS dashboard. Actual Core HTTP/resource/WebSocket integration is separately exercised by automated tests.
+
+For 0.3.0, the two added views are exercised through JavaScript card rendering and input-listener tests, including preference saves, sensor selection and 50-row journal pagination. The nine-view YAML retains all seven existing views. These tests do not establish visual acceptance in the household's browser/theme.
 
 ## API verification sources
 
@@ -72,7 +79,7 @@ The schedule file is written once per plan generation; consumed cursors and mode
 1. With AOS installed and disabled, confirm native entity IDs and Canary's observed state mapping. Leave dry run on.
 2. Confirm historical legacy on-periods and unknown periods are excluded. Review any gaps and retain at least the configured eligible-day count. Default ten-day Recorder retention may offer too little clean evidence initially.
 3. Audit every legacy lighting scheduler and any detached scripts before enabling live use.
-4. Check all seven views in the actual HA frontend, including mobile layout and actual entity-name collisions. Local component rendering and actual Core resource/API integration are tested separately; confirm the installed dashboard in your HA frontend.
+4. Check the dashboard in the actual HA frontend, including mobile layout and actual entity-name collisions. For the new panels, save a light preference and inspect a new preview; select a door and verify reported open/close events during enabled dry run. Local component rendering and actual Core resource/API integration are tested separately.
 5. While genuinely away, enable dry-run AOS through the revised lifecycle and confirm plausible upcoming times/rooms, all interlocks, and no real AOS light calls.
 6. Verify that either resident's real arrival stops AOS without changing lights. The independent interlock must work even if the alarm/HVAC return sequence fails.
 7. Review an outside light change/automation conflict and its override pause. Check Live Activity for requested/reported state, confirmations, retries and cooldowns, particularly for integrations that discard action context.
@@ -86,6 +93,8 @@ The schedule file is written once per plan generation; consumed cursors and mode
 - Sparse or seasonally unrepresentative data can yield empty or repetitive schedules. Day counting does not guarantee full-day coverage. Unknown/absent device history is excluded per device in the baseline; complete joint training still requires every target known. Guard uncertainty excludes the entire interval. History is never fabricated.
 - Solar conditioning uses elevation plus local time and day type. There is no separate learned sunset-offset regression, holiday calendar or weather dependence. Semi-Markov fallback may pool across solar/day contexts and truncates empirical dwell at planning-block boundaries.
 - Model constraints and manual overrides alter the sampled distribution. No held-out statistical calibration or household realism study has been performed.
+- Lighting preferences tilt existing alternatives; they are not calibrated probability changes and cannot add evidence for an unobserved routine. A slider's effect can be limited by correlated lights, insufficient alternatives or binding limits.
+- Door activity is a bounded journal of HA reports while AOS is enabled, not an alarm or a record of identities. It cannot recover missed events or changes while disabled. Dry-run entries are actual sensor reports, not simulated doors.
 - Physical commands already dispatched cannot be recalled. Stop, return, unsafe inputs and unloading never restore or turn off lights. This takes priority over maximum-on cleanup.
 - An unavailable device or competing automation can prevent a desired state despite retries. Confirmation means HA's entity report, which may itself be optimistic; AOS cannot verify physical illumination. Contextless physical changes matching an outstanding request can be indistinguishable from device feedback during its bounded response window. Contextless replies arriving outside that window can still cause conservative manual overrides.
 - Retention cannot recover purged Recorder data. Legacy automations with missing history reduce usable evidence; always-enabled legacy automations exclude their entire enabled period.

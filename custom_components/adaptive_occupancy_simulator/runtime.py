@@ -20,10 +20,12 @@ from homeassistant.helpers.storage import Store
 
 from .archive import Archive
 from .const import DOMAIN, LIGHTING_DOMAINS, STEP_SECONDS, occupancy_reason, settings, validate
+from .doors import DoorActivity
 from .entity import is_own_entity, own_entities
 from .execution import RECONCILE_SECONDS, DeviceExecutor
 from .history import import_recorder
 from .model import Action, Frame, HybridModel, constrain
+from .preferences import DashboardPreferences
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -59,6 +61,7 @@ class Runtime:
         self.import_report = {}
         self.plan = []
         self.plan_day = ""
+        self.plan_light_biases = {}
         self.seed = random.SystemRandom().randrange(2**53)
         self.generation = 0
         self.cursor = 0
@@ -86,6 +89,8 @@ class Runtime:
         self.last_train_day = ""
         self.aos_entity = None
         self.executor = DeviceExecutor(self)
+        self.preferences = DashboardPreferences(self)
+        self.door_activity = DoorActivity(self)
 
     def now(self):
         return datetime.now(UTC)
@@ -181,6 +186,7 @@ class Runtime:
                 self.plan = [Action(**a) for a in saved_plan.get("actions", [])]
                 self.plan_day = saved.get("plan_day", "")
                 self.cursor = int(saved.get("cursor", 0))
+                self.plan_light_biases = saved_plan.get("light_biases", {})
             self.session_id = saved.get("session_id")
             self.overrides = saved.get("overrides", {})
             self.live_on_since = saved.get("live_on_since", {})
@@ -197,6 +203,9 @@ class Runtime:
         )
         if not self.enabled:
             self.session_id = None
+        await self.preferences.async_load()
+        await self.door_activity.async_load()
+        self.door_activity.configure(self.preferences.door_sensors)
         watched = list(self.states())
         self.unsubscribers.append(async_track_state_change_event(self.hass, watched, self.state_changed))
         self._begin_sample()
@@ -472,6 +481,7 @@ class Runtime:
                         await self._finish_stop()
                         return
                     self.enabled = True
+                    self.door_activity.rebaseline()
             else:
                 self.enabled = False
                 self.cancel_pending()
@@ -557,14 +567,14 @@ class Runtime:
                 self.busy = False
                 self.reconcile()
 
-    def _make_plan(self, day, seed):
+    def _make_plan(self, day, seed, light_biases=None):
         start = datetime.combine(day, time.min, self.tz)
         end = datetime.combine(day + timedelta(days=1), time.min, self.tz)
         targets = []
         for ts in range(int(start.timestamp()), int(end.timestamp()), STEP_SECONDS):
             minute, weekend, solar = self.feature(ts)
             targets.append(Frame(ts, 0, minute, weekend, solar))
-        trajectory = self.model.generate(targets, seed)
+        trajectory = self.model.generate(targets, seed, light_biases=light_biases)
         return constrain(trajectory, self.config["lights"], self.config, seed)
 
     async def generate_plan(self, force=False):
@@ -576,10 +586,14 @@ class Runtime:
                 return
             self.cancel_pending()
             self.seed = random.SystemRandom().randrange(2**53)
-            plan = await self.hass.async_add_executor_job(self._make_plan, day, self.seed)
+            # Freeze preferences for this generation. Saving sliders during the
+            # executor job affects the next generation, never this one halfway.
+            light_biases = self.preferences.light_biases.copy()
+            plan = await self.hass.async_add_executor_job(self._make_plan, day, self.seed, light_biases)
             if self.closed:
                 return
             self.plan, self.plan_day, self.cursor = plan, day.isoformat(), 0
+            self.plan_light_biases = light_biases
             self._advance_cursor()
             # The large immutable plan is written once, independently of the
             # small consumed-action cursor saved before each device command.
@@ -589,6 +603,7 @@ class Runtime:
                     "seed": self.seed,
                     "day": self.plan_day,
                     "actions": [a.as_dict() for a in self.plan],
+                    "light_biases": light_biases,
                 }
             )
             await self.store.async_save(self.snapshot())
@@ -603,6 +618,7 @@ class Runtime:
         async with self.training_lock:
             self.model = None
             self.plan, self.plan_day, self.cursor = [], "", 0
+            self.plan_light_biases = {}
             start = int(start.timestamp()) // STEP_SECONDS * STEP_SECONDS
             end = math.ceil(end.timestamp() / STEP_SECONDS) * STEP_SECONDS
             await self.hass.async_add_executor_job(self.archive.exclude, start, end, reason)
@@ -614,6 +630,7 @@ class Runtime:
             return
         self.closed = True
         self.cancel_pending()
+        self.door_activity.stop()
         if self.sample_timer:
             self.sample_timer()
         if self.reconcile_timer:
@@ -622,8 +639,14 @@ class Runtime:
             unsub()
         tasks = list(self.tasks)
         for task in tasks:
-            task.cancel()
+            # A cancelled executor await cannot stop its filesystem write. Let
+            # the door writer finish before the final flush so an older write
+            # cannot race and replace a newer journal during unload.
+            if task is not self.door_activity.write_task:
+                task.cancel()
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
+        await self.preferences.async_close()
+        await self.door_activity.async_flush()
         await self.store.async_save(self.snapshot())
         self.listeners.clear()

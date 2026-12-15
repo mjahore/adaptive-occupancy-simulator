@@ -201,4 +201,58 @@ async def test_visual_resource_controls_and_authenticated_api(installed, config)
                     assert not (await ws.receive_json())["success"]
                     await ws.send_json({"id": 3, "type": f"{DOMAIN}/dashboard", "solar_shift": 121})
                     assert not (await ws.receive_json())["success"]
+                # Exercise the real authenticated preferences endpoint, including
+                # administrators, non-administrators and stale browser revisions.
+                await ws.send_json(
+                    {
+                        "id": 4,
+                        "type": f"{DOMAIN}/set_preferences",
+                        "expected_revision": 0,
+                        "light_biases": {"light.kitchen": 0.6},
+                        "door_sensors": ["binary_sensor.front_door"],
+                    }
+                )
+                result = await ws.receive_json()
+                assert result["success"] == user.is_admin
+                if user.is_admin:
+                    assert result["result"]["preferences"]["revision"] == 1
+                    assert not entry.runtime_data.enabled and entry.runtime_data.dry_run
+                    await ws.send_json({"id": 5, "type": f"{DOMAIN}/dashboard"})
+                    data = (await ws.receive_json())["result"]
+                    assert data["preferences"]["light_biases"]["light.kitchen"] == 0.6
+                    assert not data["plan_preferences"]["matches_current"]
+                    assert data["door_activity"]["sensors"][0]["id"] == "binary_sensor.front_door"
+                    assert not data["door_activity"]["logging"]
+                    for request_id, revision, update, error in (
+                        (6, 1, {"light_biases": {"light.kitchen": 1.1}}, "invalid_preferences"),
+                        (7, 0, {"light_biases": {"light.kitchen": 0.0}}, "preferences_conflict"),
+                        (8, 1, {"door_sensors": ["lock.front_door"]}, "invalid_preferences"),
+                    ):
+                        await ws.send_json(
+                            {
+                                "id": request_id,
+                                "type": f"{DOMAIN}/set_preferences",
+                                "expected_revision": revision,
+                                **update,
+                            }
+                        )
+                        result = await ws.receive_json()
+                        assert not result["success"] and result["error"]["code"] == error
+                    await ws.send_json(
+                        {
+                            "id": 9,
+                            "type": f"{DOMAIN}/set_preferences",
+                            "expected_revision": 1,
+                            "light_biases": {"light.kitchen": 0.0},
+                        }
+                    )
+                    result = await ws.receive_json()
+                    assert result["success"]
+                    assert result["result"]["preferences"]["door_sensors"] == ["binary_sensor.front_door"]
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.preferences.revision == 2
+    assert entry.runtime_data.preferences.light_biases == {}
+    assert entry.runtime_data.preferences.door_sensors == ["binary_sensor.front_door"]
+    assert entry.runtime_data.door_activity.selected == ["binary_sensor.front_door"]
     assert await hass.config_entries.async_unload(entry.entry_id)

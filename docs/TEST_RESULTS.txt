@@ -1,17 +1,19 @@
-AOS 0.2.1 reliability validation — 2026-12-09
+AOS 0.3.0 feature and reliability validation — 2026-12-15
 Python 3.14.6; Home Assistant 2026.7.2; Linux x86_64
 Device services simulated; no physical household device was contacted.
+Includes all 0.2.1 reliability regressions plus probability preferences and door activity.
 
 $ ruff check .
 All checks passed!
 $ ruff format --check .
-37 files already formatted
+44 files already formatted
 $ node --check custom_components/adaptive_occupancy_simulator/www/aos-card.js
 Passed
 
 $ pytest -q
-........................................................................ [ 61%]
-..............................................                           [100%]
+........................................................................ [ 37%]
+........................................................................ [ 74%]
+..................................................                       [100%]
 =============================== warnings summary ===============================
 .venv/lib/python3.14/site-packages/homeassistant/components/http/__init__.py:347
   /workspace/scratch/425170c72455/adaptive-occupancy-simulator/.venv/lib/python3.14/site-packages/homeassistant/components/http/__init__.py:347: DeprecationWarning: Inheritance class HomeAssistantApplication from web.Application is discouraged
@@ -48,4 +50,4 @@ tests/test_integration.py::test_visual_resource_controls_and_authenticated_api
     request[KEY_AUTHENTICATED] = authenticated
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-118 passed, 11 warnings in 3.64s
+194 passed, 11 warnings in 39.33s

@@ -71,6 +71,71 @@ def observed_transitions(frames):
             yield first, following[0].mask, len(current)
 
 
+class _BiasWeights:
+    """Tilt observed alternatives without changing their states or dwell times.
+
+    One fully ON light at bias +1 multiplies a pattern's weight by four; -1
+    divides it by four. Blocks use the fraction of all slots known to be ON,
+    so a brief ON interval or incomplete evidence has proportionally less
+    influence. Combined preferences are capped at a sixteen-fold multiplier
+    in either direction. Every observed alternative keeps positive weight.
+
+    This object and its small score caches belong to one generation call.
+    Fitting, archived evidence, and shared model state are never modified.
+    """
+
+    def __init__(self, lights, preferences, *, supported=None):
+        self.terms = []
+        for bit, entity in enumerate(lights):
+            if supported is not None and not supported & (1 << bit):
+                continue
+            try:
+                value = float((preferences or {}).get(entity, 0))
+            except TypeError, ValueError, OverflowError:
+                continue
+            if math.isfinite(value) and value:
+                self.terms.append((1 << bit, math.log(4) * max(-1.0, min(1.0, value))))
+        self.mask_scores = {}
+        self.block_factors = {}
+
+    def _score(self, mask):
+        if mask not in self.mask_scores:
+            self.mask_scores[mask] = math.fsum(value for flag, value in self.terms if mask & flag)
+        return self.mask_scores[mask]
+
+    @staticmethod
+    def _factor(score):
+        return math.exp(max(-math.log(16), min(math.log(16), score)))
+
+    def _block_factor(self, first, length, by_time):
+        key = (first.ts, length)
+        if key not in self.block_factors:
+            frames = [by_time[first.ts + j * STEP_SECONDS] for j in range(length)]
+            score = (
+                math.fsum(self._score(f.mask if f.eligible else f.mask & (f.known_mask or 0)) for f in frames)
+                / length
+            )
+            self.block_factors[key] = self._factor(score)
+        return self.block_factors[key]
+
+    def blocks(self, candidates, weights, length, by_time):
+        if not self.terms:
+            return weights
+        factors = [self._block_factor(f, length, by_time) for f in candidates]
+        # Equal tilts cannot change probabilities. Keep both the old weights
+        # and RNG path, including when the biased light has no ON evidence.
+        if min(factors) == max(factors):
+            return weights
+        return [weight * factor for weight, factor in zip(weights, factors, strict=True)]
+
+    def outcome(self, rng, outcomes):
+        if self.terms:
+            factors = [self._factor(self._score(mask)) for mask, _ in outcomes]
+            if min(factors) != max(factors):
+                return rng.choices(outcomes, weights=factors, k=1)[0]
+        return rng.choice(outcomes)
+
+
 class HybridModel:
     """Sparse observed joint states; never allocates a 2**N transition matrix."""
 
@@ -130,11 +195,12 @@ class HybridModel:
             "best_target_days": max((len(d) for d in self.target_days), default=0),
         }
 
-    def baseline_generate(self, targets, seed, *, preview=False):
+    def baseline_generate(self, targets, seed, *, preview=False, light_biases=None):
         """Copy observed partial joint blocks; unknown bits never become commands."""
         rng = random.Random(seed)
         minimum = 2 if preview else self.config["minimum_days"]
         supported = sum(1 << bit for bit, days in enumerate(self.target_days) if len(days) >= minimum)
+        bias = _BiasWeights(self.config["lights"], light_biases, supported=supported)
         result = []
         block = max(1, int(self.config["block_minutes"] / 5))
         for index in range(0, len(targets), block):
@@ -158,7 +224,9 @@ class HybridModel:
                 )
                 for f in donors
             ]
-            donor = rng.choices(donors, weights=weights, k=1)[0]
+            donor = rng.choices(
+                donors, weights=bias.blocks(donors, weights, length, self.baseline_by_time), k=1
+            )[0]
             for j in range(length):
                 f = self.baseline_by_time[donor.ts + j * STEP_SECONDS]
                 known = (self.full_mask if f.eligible else (f.known_mask or 0)) & supported
@@ -171,11 +239,16 @@ class HybridModel:
                 )
         return result
 
-    def generate(self, targets, seed, *, preview=False):
+    def generate(self, targets, seed, *, preview=False, light_biases=None):
         """Return a daily joint trajectory with empirical dwell distributions."""
         if not self.complete_ready:
-            return self.baseline_generate(targets, seed, preview=preview) if (self.ready or preview) else []
+            return (
+                self.baseline_generate(targets, seed, preview=preview, light_biases=light_biases)
+                if (self.ready or preview)
+                else []
+            )
         rng = random.Random(seed)
+        bias = _BiasWeights(self.config["lights"], light_biases)
         trajectory = []
         block = max(1, int(self.config["block_minutes"] / 5))
         index, state = 0, 0
@@ -202,7 +275,9 @@ class HybridModel:
                     )
                     for f in candidates
                 ]
-                selected = rng.choices(candidates, weights=weights, k=1)[0]
+                selected = rng.choices(
+                    candidates, weights=bias.blocks(candidates, weights, length, self.by_time), k=1
+                )[0]
                 for j in range(length):
                     state = self.by_time[selected.ts + j * STEP_SECONDS].mask
                     trajectory.append((targets[index + j].ts, state, "bootstrap"))
@@ -214,7 +289,7 @@ class HybridModel:
                 outcomes = self.pooled.get(state)
                 source = "semi_markov_pooled"
             if outcomes:
-                next_state, dwell = rng.choice(outcomes)
+                next_state, dwell = bias.outcome(rng, outcomes)
                 dwell = min(dwell, length)
                 trajectory.extend((targets[index + j].ts, state, source) for j in range(dwell))
                 state = next_state
@@ -227,7 +302,9 @@ class HybridModel:
         for i, (stamp, mask, _) in enumerate(trajectory):
             if mask is None:
                 if fallback is None:
-                    fallback = self.baseline_generate(targets, seed + 71, preview=preview)
+                    fallback = self.baseline_generate(
+                        targets, seed + 71, preview=preview, light_biases=light_biases
+                    )
                 trajectory[i] = fallback[i]
         return trajectory
 

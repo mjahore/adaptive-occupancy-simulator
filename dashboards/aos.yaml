@@ -49,3 +49,17 @@ views:
   cards:
   - type: custom:aos-dashboard-card
     view: settings
+- title: Lighting Preferences
+  path: preferences
+  icon: mdi:tune-vertical
+  type: panel
+  cards:
+  - type: custom:aos-dashboard-card
+    view: preferences
+- title: Door Activity
+  path: doors
+  icon: mdi:door-open
+  type: panel
+  cards:
+  - type: custom:aos-dashboard-card
+    view: doors

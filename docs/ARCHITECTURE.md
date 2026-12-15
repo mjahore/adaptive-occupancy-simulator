@@ -44,6 +44,14 @@ When the mixture selects the semi-Markov component, it samples an empirical succ
 
 This is a sparse empirical semi-Markov model, not a hidden-state occupancy estimator. It has no learned room graph, holiday classifier or calibrated security effectiveness score. The configured mixture probability is a preference where evidence supports it, not a guarantee of the final proportion of actions.
 
+## Optional lighting preferences
+
+Dashboard adjustments are separate from the household configuration and learned model. Each selected light has a bias `b` in [−1, +1], default zero. For a candidate bootstrap block, let `f_i` be the fraction of its full slots where light `i` is both known/supported and ON. Its existing time/solar/age weight is multiplied by `exp(clamp(log(4) × sum(b_i × f_i), −log(16), +log(16)))`. Unknown or unsupported bits contribute nothing. The semi-Markov sampler uses the same tilt on the observed successor mask, with each supported ON bit contributing one.
+
+For one light ON throughout a block, +1 contributes ×4 and −1 contributes ×0.25 relative weight; an all-OFF block contributes ×1. These are weights among existing candidates, not final ON probabilities. Joint habits, other biases, evidence availability and post-sampling constraints affect the eventual schedule. The combined multiplier is bounded to prevent a large household from concentrating weight exponentially. The original random-selection path is used whenever all candidate scores are equal, including all-zero preferences, preserving exact seeded baseline trajectories. Per-generation caches avoid repeating block scoring.
+
+Preferences apply to complete and partial bootstrap sampling, semi-Markov successors, partial fallback and preview generation. Donor eligibility, time/solar/day filters, readiness, stored observations, fitted transition counts and action constraints are unchanged. Missing evidence remains missing. Settings are copied before background plan/preview computation; the plan stores its applied snapshot. Saving a slider never modifies an existing plan or authorization. A separate administrator-only WebSocket command validates values and checks the caller's expected revision before a serialized save. Conflicting dashboards must reload rather than overwrite newer settings.
+
 ## Constraints and execution
 
 The planner enforces minimum dwell, maximum on time and a simultaneous-light cap, then applies a shared nonnegative jitter to each joint transition. OFF events precede ON events at a common timestamp. The executor independently checks real light state, pending AOS ownership, per-light command dwell, overrides and availability. A runtime timer covers maximum-on deadlines even if the plan ends or has no further evidence.
@@ -68,9 +76,17 @@ Startup imports retained Recorder history and fits the model; daily training use
 
 The Pi 4 resource envelope is bounded structurally, but local benchmark measurements are not Pi benchmarks. Heavy Recorder days may still be expensive even with daily chunks. Keep selection limited to the actual simulation lights and required sentinels. Do not increase Recorder-wide retention to 365 days merely to give AOS a seasonal archive.
 
-## Read-only visual API
+## Optional door journal
 
-A bundled JavaScript custom card fetches an authenticated, administrator-only WebSocket snapshot. A static route serves only the card code, never household data. Expensive history summaries, matrix aggregation and exploratory sampling run in an executor, one visual request at a time, with five-minute aggregate caching. The seven views share this API. Resource registration uses Core 2026.7.2's Lovelace storage collection; YAML-managed resource configuration stays explicit.
+Door monitoring uses a separate state subscription for explicitly selected contacts/covers. It never enters the learning eligibility state set, invokes a device action or reconciles lighting. Each entity keeps its last known terminal state and selection/enable epoch. Initial state, unavailable recovery, duplicate reports and pre-selection queued events do not fabricate transitions; a cover's moving states preserve its last terminal state. Updating an unrelated preference or adding another sensor preserves the baseline of already selected doors.
+
+Only enabled AOS records transitions, including dry runs and safety-paused lighting. Return-home disabling stops subsequent logging. The newest 500 timestamped reports are retained across stop/deselection. One coalescing writer stores the bounded journal separately from the runtime cursor. Unload waits for an in-flight filesystem writer before its final flush, preventing an older write from replacing a newer shutdown snapshot.
+
+Preferences and door history use separate private, atomic HA Stores. Normal-operation writes are read back through a fresh read-only Store because HA's Store can log filesystem failures without raising. During HA shutdown the journal follows Store's deferred FINAL_WRITE contract. Optional-storage errors surface in the dashboard without suspending lighting. Journal payloads are excluded from native Recorder sensor attributes and downloaded diagnostics.
+
+## Visual API
+
+A bundled JavaScript custom card fetches an authenticated, administrator-only WebSocket snapshot. A static route serves only the card code, never household data. Expensive history summaries, matrix aggregation and exploratory sampling run in an executor, one visual request at a time, with five-minute aggregate caching. The nine views share this read API; preference updates use a separate administrator-only command. Door events and current preferences are refreshed outside the historical cache. Resource registration uses Core 2026.7.2's Lovelace storage collection; YAML-managed resource configuration stays explicit.
 
 The displayed transition matrix aggregates the actual pooled semi-Markov counts into eight frequent joint states plus Other. It does not allocate a 2**N matrix, impute missing states or infer a room-to-room movement graph. Heatmap denominators are per entity. Solar intervals resample whole dates, not individual five-minute points. See [dashboard semantics](DASHBOARDS.md) for statistical limits.
 

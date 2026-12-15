@@ -1,8 +1,8 @@
-# Install or update the seven-view dashboard
+# Install or update the nine-view dashboard
 
-`dashboards/aos.yaml` is the visual dashboard. Its single custom card is bundled with AOS 0.2.x; no additional HACS frontend repository or chart library is required. Household data is fetched locally through an administrator-only Home Assistant WebSocket command. Sign in as a Home Assistant administrator to use these views.
+`dashboards/aos.yaml` is the visual dashboard. Its single custom card is bundled with AOS; no additional HACS frontend repository or chart library is required. Household data is fetched locally through an administrator-only Home Assistant WebSocket command. Sign in as a Home Assistant administrator to use these views.
 
-**Upgrading an existing 0.2.0 dashboard to 0.2.1:** update AOS, restart HA and refresh the frontend. Keep the existing dashboard YAML. The remaining setup steps apply to a new dashboard or an upgrade from 0.1.x.
+**Upgrading an existing 0.2.x dashboard to 0.3.0:** update AOS, restart HA and refresh the frontend. Existing Overview/Settings views gain buttons for Lighting preferences and Door activity. Keep the existing YAML, or optionally replace it with the updated template for dedicated tabs. Back up any custom layout before replacing it. The remaining setup steps apply to a new dashboard or an upgrade from 0.1.x.
 
 1. Update AOS in HACS and restart Home Assistant.
 2. Refresh the browser (or reload the Companion app frontend).
@@ -16,7 +16,7 @@ HACS updates integration files; it does not replace previously pasted dashboard 
 
 In normal storage mode AOS automatically adds or updates this module resource:
 
-`/aos-dashboard/aos-card.js?v=0.2.1`
+`/aos-dashboard/aos-card.js?v=0.3.0`
 
 If the page says **Custom element doesn't exist: aos-dashboard-card**, check **Settings → Dashboards → Resources** (advanced mode may be needed), add the URL above with type **JavaScript module** if missing, then refresh. Avoid duplicate entries for the same path.
 
@@ -25,7 +25,7 @@ For YAML-managed resources, merge this into the existing `lovelace:` configurati
 ```yaml
 lovelace:
   resources:
-    - url: /aos-dashboard/aos-card.js?v=0.2.1
+    - url: /aos-dashboard/aos-card.js?v=0.3.0
       type: module
 ```
 
@@ -55,10 +55,34 @@ Copy the dashboard file into `/config/dashboards/aos.yaml`. Merge these examples
 | History & Exclusions | Per-entity missing history, archived reason counts and explicit exclusions |
 | Model Diagnostics | Observed transition probability matrix, counts, dwell durations, solar association and model evidence |
 | Settings & Safety | Configured residents, alarm, sentinels, devices, limits and native settings link |
+| Lighting Preferences | Per-light probability adjustments, saved/current-plan values, Save/Discard and baseline reset |
+| Door Activity | Contact selection, current reported door states, and a paginated open/close journal |
 
 Charts use Home Assistant's configured timezone. They handle 23/25-hour DST days. Narrow screens scroll charts horizontally inside each card. Values and tooltips come from actual retained observations; empty evidence remains empty.
 
 ## What the charts mean
+
+### Lighting preferences
+
+Each configured light or lighting switch has a slider from **−1.0 to +1.0** in steps of 0.1. **0.0** follows its learned baseline. Positive values favor learned patterns containing that light; negative values reduce their weight. The numbers are relative preferences, not percentage-point changes or guaranteed on/off choices. Even the endpoints remain stochastic when multiple supported alternatives exist.
+
+Move sliders and choose **Save preferences**. Per-light reset and **Set all to baseline** edit the draft; save to apply them. **Discard edits** reloads saved settings. Normal dashboard refreshes preserve unsaved edits. A stale dashboard cannot overwrite settings changed elsewhere: discard/reload after a conflict, then make the intended edits again.
+
+Saved values affect newly sampled previews and future generated daily plans. They do not reroll today's plan, retrain the model, alter history, enable AOS or change dry-run mode. The view shows both saved values and values used for the current plan. Use **Schedule → Resample preview** to explore; **Replace saved plan** is the separate, explicit action to apply changes to today's actual schedule. Preview warnings identify samples generated with older preferences, including a save that finished while a preview was being calculated.
+
+A bias reweights supported historical blocks and semi-Markov successors. A light with little history, no matching alternatives, strong overlap with other lights or a binding concurrent-light limit may change little. There is no fabricated evidence, independent coin flip or mandatory ON/OFF event. At all-zero preferences the same random seed reproduces pre-feature sampling. The observed transition matrix remains a description of actual history, independent of the sliders.
+
+### Door activity
+
+Open **Door activity**, select the desired contacts, and choose **Save monitored doors**. The picker offers binary sensors with door, garage-door, opening or window device classes, and door/garage/gate covers. It retains previously selected unavailable entities. Select one entity per physical door to avoid duplicate reports. Up to 48 entities may be selected; the initial selection is empty.
+
+The panel displays current reported states and the latest **500** open/close events, newest first, in pages of 50. Timestamps use HA's timezone and include seconds. Each row identifies the door, its new reported state and whether AOS was in dry run. The journal persists after AOS stops, after deselecting a sensor, and across normal reloads/restarts.
+
+Recording follows the AOS **enable switch**: it includes dry runs and periods when lighting is paused by an interlock or insufficient history. Disabled AOS records nothing; either resident's return disables AOS as before. Selecting a sensor or enabling AOS records its current state as a baseline, without creating an event. Repeated/attribute-only reports and recovery from unknown/unavailable do not invent open/close events. Covers retain their last stable state through opening/closing and log the new terminal state when reported.
+
+Monitoring never calls door, lock or cover services, changes presence, sends notifications or adds door data to model training. It is a journal of sensor reports; it cannot identify a person or recover events that occurred while AOS was off or HA was unavailable. Short changes only appear if HA receives them. The bounded journal is kept in a separate local Store, with coalesced writes, rather than copied into Recorder sensor attributes or downloaded diagnostics. A visible warning reports optional-storage failures without stopping lighting execution.
+
+### Schedules and learning charts
 
 **Saved plan:** gold bars are desired on periods, capped at the maximum-on limit. Faded bars are elapsed planned time, not confirmed execution. Interlocks, unavailable devices and manual overrides can skip commands. Green points identify recent confirmations of HA's reported state: filled for on, hollow for off. These points come from the bounded activity log; they are not continuous measured on periods or independent proof of physical illumination. The display includes the full day, beyond the native sensor's 40-action preview. Choose Show full day for morning activity.
 

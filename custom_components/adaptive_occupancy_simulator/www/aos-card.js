@@ -2,42 +2,48 @@
 const escapeHTML = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pct = (v) => v == null ? '—' : `${Math.round(v * 100)}%`;
 const label = (v) => String(v || '').replaceAll('_', ' ');
-const views = ['overview', 'activity', 'schedule', 'learning', 'history', 'model', 'settings'];
+const views = ['overview', 'activity', 'schedule', 'learning', 'history', 'model', 'settings', 'preferences', 'doors'];
 const styles = `
 :host{display:block;color:var(--primary-text-color,#202124);font-family:var(--paper-font-body1_-_font-family,system-ui,sans-serif)}
 *{box-sizing:border-box}main{max-width:1120px;margin:0 auto;padding:12px 12px 36px}header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:8px 0 24px}h1{font-size:26px;letter-spacing:-.7px;margin:0 0 5px}h2{font-size:18px;margin:0;font-weight:650}h3{font-size:14px;margin:0 0 12px}p{line-height:1.55;margin:12px 0 0}.muted,.note{color:var(--secondary-text-color,#73777d);font-size:12px;line-height:1.6}.note{margin-top:16px}.eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:var(--secondary-text-color,#73777d);margin-bottom:8px}
 .card{background:var(--ha-card-background,var(--card-background-color,#fff));border:1px solid var(--divider-color,#e6e8eb);border-radius:18px;padding:24px;margin-bottom:18px;box-shadow:0 2px 5px #00000003}.heading,.tools{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.heading{margin-bottom:20px}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}.two>.card{margin:0 0 18px}.metric{font-size:27px;font-weight:650;letter-spacing:-.5px;line-height:1.5}.metric small{font-size:14px;font-weight:400;color:var(--secondary-text-color,#73777d)}.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:20px;font-size:12px;background:#5a94df16;color:var(--primary-text-color,#202124)}.dot{width:7px;height:7px;border-radius:50%;background:#5a94df}.gold .dot{background:#dba53a}.warn{background:#dfa43118;padding:12px 16px;border-radius:10px;line-height:1.6;margin-bottom:16px}.error{background:#d24a4a16;padding:12px;border-radius:10px;white-space:pre-wrap}
 button,select{font:inherit;font-size:13px;color:inherit;background:var(--ha-card-background,var(--card-background-color,#fff));border:1px solid var(--divider-color,#ddd);border-radius:20px;padding:8px 14px;cursor:pointer}button:hover{background:#7b8ca314}button:disabled{opacity:.45;cursor:default}button.primary{background:#dba53a;color:#241a04;border-color:#dba53a}button.selected{background:#5a94df16;border-color:#5a94df;color:var(--primary-text-color,#202124)}.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}a{color:var(--primary-color,#4084cb)}.scroll{overflow-x:auto;max-width:100%;overscroll-behavior-x:contain}svg{display:block;width:100%;height:auto;min-width:650px}.chart text{fill:var(--primary-text-color,#202124);font-size:14px}.chart .small{fill:var(--secondary-text-color,#777);font-size:12px}.track{fill:var(--secondary-background-color,#f3f4f6)}.line{stroke:var(--divider-color,#e7e8eb);stroke-width:1}.bar{fill:#dba53a}.past{opacity:.5}.axis{font-size:12px}.empty{padding:35px 15px;text-align:center;border-radius:12px;background:var(--secondary-background-color,#f6f7f8);color:var(--secondary-text-color,#73777d);line-height:1.6}.slider{display:flex;align-items:center;gap:16px;margin:20px 0}.slider input{width:100%;accent-color:#dba53a;cursor:pointer}.slider output{min-width:100px;text-align:right;font-size:13px}.progress{height:6px;border-radius:8px;background:var(--secondary-background-color,#f1f2f3);margin:12px 0}.progress span{display:block;height:100%;border-radius:8px;background:#dba53a}.legend{display:flex;gap:20px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:var(--secondary-text-color,#73777d)}.swatch{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}.table{width:100%;border-collapse:collapse;font-size:13px}.table th,.table td{text-align:left;padding:11px 8px;border-bottom:1px solid var(--divider-color,#eee);vertical-align:top;overflow-wrap:anywhere}.table th{font-size:11px;font-weight:500;color:var(--secondary-text-color,#777);text-transform:uppercase;letter-spacing:.7px}.table td small{color:var(--secondary-text-color,#777)}.coverage{display:flex;gap:3px;align-items:flex-end;height:64px;margin:20px 0 8px}.coverage span{flex:1;min-width:3px;border-radius:3px 3px 0 0;background:#dba53a}.coverage .gap{background:var(--divider-color,#eee)}.solar-row{display:grid;grid-template-columns:145px 1fr 155px;gap:12px;align-items:center;margin:20px 0;font-size:13px}.solar-track{height:9px;background:var(--secondary-background-color,#f1f2f3);border-radius:5px;position:relative}.solar-fill{position:absolute;height:9px;background:#5895e2;border-radius:5px}.solar-ci{position:absolute;top:-4px;height:17px;border-left:2px solid var(--primary-text-color,#333);border-right:2px solid var(--primary-text-color,#333);border-top:1px solid var(--primary-text-color,#333);opacity:.6}.solar-zero{position:absolute;left:50%;top:-3px;height:15px;border-left:1px solid var(--secondary-text-color,#999)}.right{text-align:right}.tight{margin:0}.subtle{padding:0;border:0;background:transparent}.footer{font-size:11px;color:var(--secondary-text-color,#888);text-align:center;margin-top:24px}
-@media(max-width:650px){main{padding:5px 4px 24px}.card{padding:18px 14px;border-radius:14px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.two{grid-template-columns:1fr;gap:0}h1{font-size:23px}.heading{gap:12px;margin-bottom:16px}.solar-row{grid-template-columns:95px 1fr 88px;font-size:11px;gap:8px}.metric{font-size:24px}.slider{gap:8px}.toolbar{gap:6px}button,select{padding:8px 11px}header{margin-bottom:18px}.chart-label{max-width:90px}}
+.feature-nav{margin:-4px 0 20px}.preference-row{padding:20px 0;border-bottom:1px solid var(--divider-color,#eee)}.preference-row:first-child{padding-top:8px}.preference-row .slider{margin:16px 0 6px}.preference-row input[type=range]{min-height:32px}.preference-row output{min-width:165px}.bias-scale{display:flex;justify-content:space-between;gap:12px;font-size:11px;color:var(--secondary-text-color,#73777d);padding-right:181px}.preference-actions{margin-top:20px}.door-search{display:block;width:100%;margin:20px 0 12px;padding:12px;border:1px solid var(--divider-color,#ddd);border-radius:10px;color:inherit;background:var(--ha-card-background,var(--card-background-color,#fff));font:inherit}.door-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:360px;overflow-y:auto}.door-option{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid var(--divider-color,#eee);border-radius:10px;cursor:pointer;overflow-wrap:anywhere}.door-option input{margin-top:4px;accent-color:#dba53a}.door-option small{display:block;font-size:11px;color:var(--secondary-text-color,#73777d);margin-top:4px}.door-option strong{font-size:13px}.journal-footer{margin-top:16px}.status-line{min-height:20px}
+@media(max-width:650px){main{padding:5px 4px 24px}.card{padding:18px 14px;border-radius:14px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.two{grid-template-columns:1fr;gap:0}h1{font-size:23px}.heading{gap:12px;margin-bottom:16px}.solar-row{grid-template-columns:95px 1fr 88px;font-size:11px;gap:8px}.metric{font-size:24px}.slider{gap:8px}.toolbar{gap:6px}button,select{padding:8px 11px}header{margin-bottom:18px}.chart-label{max-width:90px}.preference-row .slider{flex-wrap:wrap}.preference-row output{width:100%;text-align:left}.bias-scale{padding-right:0}.door-options{grid-template-columns:1fr}}
 `;
 class AOSDashboardCard extends HTMLElement {
-  constructor() {super(); this.attachShadow({mode:'open'}); this.group='all'; this.fullDay=false; this.shift=0; this.offset=0; this.request=0;}
-  setConfig(config) {if (!views.includes(config.view || 'overview')) throw Error('Choose an AOS dashboard view'); this.config=config; this.render();}
+  constructor() {super(); this.attachShadow({mode:'open'}); this.group='all'; this.fullDay=false; this.shift=0; this.offset=0; this.request=0; this.preferenceFeedback={}; this.preferenceConflicts={}; this.doorSearch=''; this.doorPage=0;}
+  setConfig(config) {if (!views.includes(config.view || 'overview')) throw Error('Choose an AOS dashboard view'); if(this.config && this.config.view!==config.view)this.localView=null; this.config=config; this.render();}
   set hass(value) {const first=!this._hass; this._hass=value; if(first && this.isConnected) this.refresh();}
-  connectedCallback() {this.timer=setInterval(()=>{if(!this.acting)this.refresh();},30000); if(this._hass) this.refresh();}
-  disconnectedCallback() {clearInterval(this.timer); this.request++;}
+  connectedCallback() {this.timer=setInterval(()=>{if(!this.acting&&!this.shadowRoot.activeElement?.matches('[data-bias], [data-door-search], [data-door-entity]'))this.refresh();},30000); if(this._hass) this.refresh();}
+  disconnectedCallback() {clearInterval(this.timer); this.request++; this.loading=false;}
   getCardSize() {return 18;}
   getGridOptions() {return {columns:36,min_columns:12,rows:'auto'};}
   static getStubConfig() {return {view:'overview'};}
-  name(id) {return this.data?.entities.find(e=>e.id===id)?.name || id;}
-  clock(ts) {return ts == null ? '—' : new Intl.DateTimeFormat(this._hass?.locale?.language || 'en', {hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:this.data?.timezone || 'UTC'}).format(new Date(ts*1000));}
+  name(id) {return this._hass?.states?.[id]?.attributes?.friendly_name || this.data?.entities?.find(e=>e.id===id)?.name || this.data?.door_candidates?.find(e=>e.id===id)?.name || this.data?.door_activity?.sensors?.find(e=>e.id===id)?.name || id;}
+  clock(ts,seconds=false) {return ts == null ? '—' : new Intl.DateTimeFormat(this._hass?.locale?.language || 'en', {hour:'2-digit',minute:'2-digit',...(seconds?{second:'2-digit'}:{}),hourCycle:'h23',timeZone:this.data?.timezone || 'UTC'}).format(new Date(ts*1000));}
   date(ts) {return new Intl.DateTimeFormat(this._hass?.locale?.language || 'en', {month:'short',day:'numeric',timeZone:this.data?.timezone || 'UTC'}).format(new Date(ts*1000));}
-  async refresh() {
-    if (!this._hass || !this.isConnected || this.loading) return;
+  async refresh(force=false) {
+    if (!this._hass || !this.isConnected || (this.loading&&!force)) return;
     const request=++this.request; this.loading=true;
-    try {const data=await this._hass.callWS({type:'adaptive_occupancy_simulator/dashboard'}); if(request!==this.request)return; this.data=data; this.error='';}
+    try {const data=await this._hass.callWS({type:'adaptive_occupancy_simulator/dashboard'}); if(request!==this.request)return; this.data=data; if(data.plan_preferences)data.plan_preferences.matches_current=!this.biasesDiffer(data.plan_preferences.light_biases); this.error='';}
     catch(e) {if(request===this.request)this.error=e.code==='unauthorized' ? 'Sign in with a Home Assistant administrator account to view household lighting history.' : (e.message || String(e));}
-    finally {this.loading=false; if(request===this.request)this.render();}
+    finally {if(request===this.request){this.loading=false;this.render();}}
   }
   async action(key) {
     if(this.acting)return;
     const d=this.data;
+    if(key==='save_light_preferences'){await this.savePreferences('lights');return;}
+    if(key==='save_door_preferences'){await this.savePreferences('doors');return;}
+    if(key==='discard_light_preferences'){await this.discardPreferences('lights');return;}
+    if(key==='discard_door_preferences'){await this.discardPreferences('doors');return;}
+    if(key==='reset_light_preferences'){for(const entity of d.entities)this.editLightBias(entity.id,0);this.render();return;}
     if(key==='resample') {
       this.acting=true; this.sample=null; const offset=this.offset,shift=this.shift; this.render();
       try {const sample=await this._hass.callWS({type:'adaptive_occupancy_simulator/dashboard',resample:true,day_offset:offset,solar_shift:shift}); if(offset===this.offset&&shift===this.shift)this.sample=sample; this.error='';}
       catch(e){this.error=e.message || String(e);} finally {this.acting=false;this.render();} return;
     }
-    if(key==='refresh'){this.refresh();return;}
+    if(key==='refresh'){this.refresh(true);return;}
     if(key==='regenerate' && !window.confirm('Replace today’s saved schedule? This changes the plan used by AOS. Use Resample preview for exploration only.'))return;
     const entity=d.controls[key];
     if(!entity){this.error='This AOS control is unavailable. Refresh after the integration finishes loading.';this.render();return;}
@@ -49,6 +55,125 @@ class AOSDashboardCard extends HTMLElement {
   card(title,body,tools='') {return `<section class="card"><div class="heading"><h2>${title}</h2>${tools}</div>${body}</section>`;}
   metric(title,value,sub='') {return `<div><div class="muted">${title}</div><div class="metric">${value}</div><div class="muted">${sub}</div></div>`;}
   table(headers,rows) {return `<div class="scroll"><table class="table"><thead><tr>${headers.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;}
+  navigation(view) {
+    const origin=this.config?.view||'overview';
+    if(!['overview','settings','preferences','doors'].includes(view)&&view===origin)return '';
+    return `<nav class="toolbar feature-nav" aria-label="AOS tools">${view!==origin?`<button data-view="${origin}" ${this.acting?'disabled':''}>Back to dashboard</button>`:''}${[['preferences','Lighting preferences'],['doors','Door activity']].map(([key,title])=>`<button data-view="${key}" class="${view===key?'selected':''}" ${view===key?'aria-current="page"':''} ${this.acting?'disabled':''}>${title}</button>`).join('')}</nav>`;
+  }
+  openView(view) {if(views.includes(view)&&!this.acting){this.localView=view;this.render();}}
+  savedBiases() {return Object.fromEntries((this.data?.entities||[]).map(e=>[e.id,Number(this.data?.preferences?.light_biases?.[e.id])||0]));}
+  biasesDiffer(applied) {return Object.entries(this.savedBiases()).some(([id,value])=>value!==(Number(applied?.[id])||0));}
+  biasNumber(value) {return value?`${value>0?'+':''}${Number(value).toFixed(1)}`:'0.0';}
+  biasLabel(value) {return value?`${this.biasNumber(value)} · ${value>0?'More likely':'Less likely'}`:'0.0 · Learned baseline';}
+  editLightBias(id,value) {
+    if(!this.data?.preferences||!this.data.entities.some(e=>e.id===id)||!Number.isFinite(Number(value)))return;
+    if(!this.lightDraft){const saved=this.savedBiases();this.lightDraft={revision:this.data.preferences.revision,base:{...saved},values:{...saved}};}
+    this.lightDraft.values[id]=Math.max(-1,Math.min(1,Math.round(Number(value)*10)/10));
+    if(!this.preferenceConflicts.lights)this.preferenceFeedback.lights=null;
+  }
+  editDoorSelection(id,selected) {
+    if(!this.data?.preferences)return;
+    const saved=this.data.preferences.door_sensors||[];
+    if(selected&&!saved.includes(id)&&!this.data.door_candidates?.some(e=>e.id===id))return;
+    if(!this.doorDraft)this.doorDraft={revision:this.data.preferences.revision,base:[...saved],values:[...saved]};
+    this.doorDraft.values=selected?[...new Set([...this.doorDraft.values,id])]:this.doorDraft.values.filter(e=>e!==id);
+    if(!this.preferenceConflicts.doors)this.preferenceFeedback.doors=null;
+  }
+  preferenceDirty(kind) {
+    if(kind==='lights')return !!this.lightDraft&&(this.data?.entities||[]).some(e=>(this.lightDraft.values[e.id]||0)!==(this.lightDraft.base[e.id]||0));
+    return !!this.doorDraft&&JSON.stringify([...this.doorDraft.values].sort())!==JSON.stringify([...this.doorDraft.base].sort());
+  }
+  preferenceCanSave(kind) {return (this.preferenceDirty(kind)||!!this.data?.preferences?.error)&&!this.preferenceConflicts[kind];}
+  preferenceStatus(kind) {
+    return this.preferenceFeedback[kind]||{kind:'note',text:this.data?.preferences?.error?'The settings shown have not been saved. Review them and select Save.':this.preferenceDirty(kind)?'Unsaved changes.':kind==='lights'?'Saved preferences.':'Saved door selection.'};
+  }
+  preferenceStatusHTML(kind) {
+    const status=this.preferenceStatus(kind);
+    return `<p class="status-line ${status.kind==='error'?'error':'note'}" role="${status.kind==='error'?'alert':'status'}" data-preference-status="${kind}">${escapeHTML(status.text)}</p>`;
+  }
+  updatePreferenceEditor(kind) {
+    const status=this.preferenceStatus(kind),line=this.shadowRoot.querySelector(`[data-preference-status="${kind}"]`),suffix=kind==='lights'?'light':'door';
+    if(line){line.textContent=status.text;line.className=`status-line ${status.kind==='error'?'error':'note'}`;line.setAttribute('role',status.kind==='error'?'alert':'status');}
+    const save=this.shadowRoot.querySelector(`[data-action="save_${suffix}_preferences"]`),discard=this.shadowRoot.querySelector(`[data-action="discard_${suffix}_preferences"]`);
+    if(save)save.disabled=!!this.acting||!this.preferenceCanSave(kind);
+    if(discard)discard.disabled=!!this.acting||!(kind==='lights'?this.lightDraft:this.doorDraft);
+    if(kind==='lights')this.shadowRoot.querySelectorAll('[data-bias-reset]').forEach(b=>{b.disabled=!!this.acting||!(this.lightDraft?.values||this.savedBiases())[b.dataset.biasReset];});
+  }
+  async savePreferences(kind) {
+    if(this.acting||!this.preferenceCanSave(kind))return;
+    let draft=kind==='lights'?this.lightDraft:this.doorDraft;
+    if(!draft){
+      const revision=this.data.preferences.revision;
+      if(kind==='lights'){const values=this.savedBiases();draft=this.lightDraft={revision,base:{...values},values};}
+      else {const values=[...(this.data.preferences.door_sensors||[])];draft=this.doorDraft={revision,base:[...values],values};}
+    }
+    const payload={type:'adaptive_occupancy_simulator/set_preferences',expected_revision:draft.revision};
+    if(kind==='lights')payload.light_biases=Object.fromEntries(this.data.entities.map(e=>[e.id,draft.values[e.id]??this.savedBiases()[e.id]??0]));
+    else payload.door_sensors=[...draft.values].sort();
+    this.acting=true;this.preferenceFeedback[kind]=null;this.render();
+    try {
+      const result=await this._hass.callWS(payload),saved=result?.preferences;
+      if(!saved||!Number.isInteger(saved.revision))throw Error('The saved preference response was incomplete. Refresh before trying again.');
+      this.data.preferences=saved;
+      // Our own field-only save can safely advance an untouched second editor.
+      const other=kind==='lights'?this.doorDraft:this.lightDraft;
+      if(other?.revision===draft.revision)other.revision=saved.revision;
+      if(kind==='lights'){this.lightDraft=null;this.sample=null;}
+      else {this.doorDraft=null;this.doorPage=0;}
+      if(this.data.plan_preferences)this.data.plan_preferences={...this.data.plan_preferences,matches_current:!this.biasesDiffer(this.data.plan_preferences.light_biases)};
+      this.preferenceConflicts[kind]=false;
+      this.preferenceFeedback[kind]={kind:'note',text:kind==='lights'?'Preferences saved. New previews and future plans will use them. The saved schedule has not been replaced.':'Monitored doors saved. New events use this selection while AOS is enabled.'};
+      this.error='';
+      await this.refresh(true);
+    } catch(e) {
+      const conflict=e.code==='preferences_conflict';
+      this.preferenceConflicts[kind]=conflict;
+      this.preferenceFeedback[kind]={kind:'error',text:conflict?'Preferences changed since you began editing. Your edits are still here. Discard edits to reload the latest saved settings.':`Save could not be confirmed. Your edits are still here. ${e.message||String(e)}`};
+      if(conflict)await this.refresh(true);
+    } finally {this.acting=false;this.render();}
+  }
+  async discardPreferences(kind) {
+    if(kind==='lights')this.lightDraft=null;else this.doorDraft=null;
+    this.preferenceFeedback[kind]=null;this.preferenceConflicts[kind]=false;this.render();
+    await this.refresh(true);
+  }
+  planPreferenceNote() {
+    if(!this.data?.preferences)return '';
+    const differs=this.data.plan_preferences?.matches_current===false;
+    return `<p class="${differs?'warn':'note'}">${differs?'The saved schedule uses earlier lighting preferences.':'Saved preferences apply to newly sampled schedules.'} Saving sliders leaves the saved schedule in place. Use “Replace saved plan” on Schedule to apply them to today’s plan.</p>`;
+  }
+  previewPreferenceNote(plan,automatic=false) {
+    if(!this.data?.preferences||plan?.light_biases==null||!this.biasesDiffer(plan.light_biases))return '';
+    return `<p class="warn">This preview uses earlier lighting preferences. ${automatic?'Refresh the dashboard':'Select Resample preview'} to sample with the current saved values.</p>`;
+  }
+  preferences() {
+    const d=this.data;
+    if(!d.preferences)return this.card('Lighting preferences','<p>Update and restart AOS to use lighting preferences.</p>');
+    const saved=this.savedBiases(),values=this.lightDraft?.values||saved,applied=d.plan_preferences?.light_biases;
+    const rows=d.entities.map((e,i)=>{const value=values[e.id]??saved[e.id]??0;return `<div class="preference-row"><div class="tools"><div><label for="aos-bias-${i}"><strong>${escapeHTML(this.name(e.id))}</strong></label><div class="muted">${d.preferences.error?'Current setting':'Saved'}: ${this.biasNumber(saved[e.id])}${applied?` · Current plan: ${this.biasNumber(Number(applied[e.id])||0)}`:''}</div></div><button data-bias-reset="${escapeHTML(e.id)}" ${this.acting||!value?'disabled':''}>Reset to baseline</button></div><div class="slider"><input id="aos-bias-${i}" data-bias="${escapeHTML(e.id)}" type="range" min="-1" max="1" step="0.1" value="${value}" aria-valuetext="${escapeHTML(this.biasLabel(value))}" list="aos-bias-ticks" ${this.acting?'disabled':''}/><output for="aos-bias-${i}">${escapeHTML(this.biasLabel(value))}</output></div><div class="bias-scale"><span>−1.0 · Less likely</span><span>0.0 · Learned baseline</span><span>+1.0 · More likely</span></div></div>`;});
+    return this.card('Likelihood by light',`<p>Start at 0.0 to follow each light’s learned baseline. Move toward +1.0 to favor that light in new random schedules, or toward −1.0 to make it less likely. These are relative preferences, not percentages or guaranteed on/off states.</p><datalist id="aos-bias-ticks"><option value="-1"></option><option value="0"></option><option value="1"></option></datalist>${rows.join('')||'<div class="empty">Choose lighting targets in AOS configuration first.</div>'}<div class="toolbar preference-actions">${this.button('save_light_preferences','Save preferences',true,!this.preferenceCanSave('lights'))}${this.button('discard_light_preferences','Discard edits',false,!this.lightDraft)}${this.button('reset_light_preferences','Set all to baseline',false,!d.entities.length)}</div>${this.preferenceStatusHTML('lights')}<p class="note">Preferences reweight supported historical patterns. Available history, lights that tend to be used together, and existing safety limits can restrict the effect. Learning and the observed transition matrix remain based on your actual history.</p>`)+this.card('Saved plan and previews',this.planPreferenceNote()+'<p class="note">Save before sampling a new preview. Unsaved edits do not affect previews. Future daily plans use the saved values.</p>','<div class="toolbar"><button data-view="schedule">Open Schedule</button></div>');
+  }
+  doorState(value) {const state=String(value||'unknown');return ({on:'Open',off:'Closed',open:'Open',closed:'Closed',unknown:'Unknown',unavailable:'Unavailable',opening:'Opening',closing:'Closing'})[state]||label(state);}
+  doorOptions() {
+    const saved=this.data.preferences.door_sensors||[],selected=this.doorDraft?.values||saved,map=new Map((this.data.door_candidates||[]).map(e=>[e.id,e]));
+    for(const id of new Set([...saved,...selected]))if(!map.has(id))map.set(id,{id,name:this.name(id),state:this._hass?.states?.[id]?.state||'unavailable'});
+    const query=this.doorSearch.toLocaleLowerCase().trim(),candidates=[...map.values()].sort((a,b)=>this.name(a.id).localeCompare(this.name(b.id))).filter(e=>!query||`${this.name(e.id)} ${e.id}`.toLocaleLowerCase().includes(query));
+    return candidates.map(e=>`<label class="door-option"><input type="checkbox" data-door-entity="${escapeHTML(e.id)}" ${selected.includes(e.id)?'checked':''} ${this.acting?'disabled':''}/><span><strong>${escapeHTML(this.name(e.id))}</strong><small>${escapeHTML(e.id)} · ${escapeHTML(this.doorState(e.state))}</small></span></label>`).join('')||`<div class="empty">${query?'No contacts match this search.':'No supported door contacts are currently available. Door, window and opening contacts, plus door, garage and gate covers, can be selected here.'}</div>`;
+  }
+  bindDoorChoices() {
+    this.shadowRoot.querySelectorAll('[data-door-entity]').forEach(input=>input.addEventListener('change',e=>{this.editDoorSelection(e.target.dataset.doorEntity,e.target.checked);this.updatePreferenceEditor('doors');}));
+  }
+  doors() {
+    const d=this.data;
+    if(!d.preferences||!d.door_activity)return this.card('Door activity','<p>Update and restart AOS to use the door activity journal.</p>');
+    const journal=d.door_activity,saved=d.preferences.door_sensors||[],events=[...(journal.events||[])].sort((a,b)=>Date.parse(b.time)-Date.parse(a.time)),perPage=50;
+    this.doorPage=Math.max(0,Math.min(this.doorPage,Math.max(0,Math.ceil(events.length/perPage)-1)));
+    const first=this.doorPage*perPage,last=Math.min(events.length,first+perPage),page=events.slice(first,last);
+    const sensors=saved.map(id=>journal.sensors?.find(e=>e.id===id)||d.door_candidates?.find(e=>e.id===id)||{id,state:'unavailable'});
+    const logging=!saved.length?'No doors selected':journal.logging?'Recording while AOS is enabled':'Paused · AOS is disabled';
+    const rows=page.map(event=>{const stamp=Date.parse(event.time)/1000;return `<tr><td>${Number.isFinite(stamp)?escapeHTML(this.date(stamp))+'<br>'+this.clock(stamp,true):'Unknown time'}</td><td>${escapeHTML(this.name(event.entity))}</td><td>${escapeHTML(this.doorState(event.state))}</td><td>${event.dry_run?'Dry run':'Live AOS'}</td></tr>`;});
+    return this.card('Choose monitored doors',`<p>Select the contacts whose reported open/closed changes you want to record while AOS is enabled. Door monitoring is read-only, and it also records real sensor events during dry run.</p>${journal.error?`<p class="error" role="alert">Door journal: ${escapeHTML(journal.error)}</p>`:''}<input class="door-search" type="search" data-door-search aria-label="Find door contacts" placeholder="Find by name or entity" value="${escapeHTML(this.doorSearch)}" ${this.acting?'disabled':''}/><div class="door-options" role="group" aria-label="Door contacts to monitor">${this.doorOptions()}</div><div class="toolbar preference-actions">${this.button('save_door_preferences','Save monitored doors',true,!this.preferenceCanSave('doors'))}${this.button('discard_door_preferences','Discard edits',false,!this.doorDraft)}</div>${this.preferenceStatusHTML('doors')}`)+this.card('Current reported door states',`${sensors.length?this.table(['Door','Reported state'],sensors.map(e=>`<tr><td>${escapeHTML(this.name(e.id))}</td><td>${escapeHTML(this.doorState(e.state))}</td></tr>`)):'<div class="empty">Choose doors above and save your selection to start monitoring.</div>'}<p class="note">Current reports are separate from the event journal. Unknown, unavailable and moving states are shown as reported.</p>`,`<span class="pill"><i class="dot"></i>${logging}</span>`)+this.card('Door activity journal',`${rows.length?this.table(['Time','Door','Reported state','AOS mode'],rows):'<div class="empty">No recorded door changes yet.</div>'}<div class="tools journal-footer"><span class="muted">${events.length?`${first+1}–${last} of ${events.length} retained events`:'0 retained events'} · Newest first</span><div class="toolbar"><button data-door-page="previous" ${!this.doorPage||this.acting?'disabled':''}>Previous</button><button data-door-page="next" ${last>=events.length||this.acting?'disabled':''}>Next</button></div></div><p class="note">Up to ${Number(journal.limit)||500} recent events are retained, including after AOS stops or the selection changes. Times use ${escapeHTML(d.timezone)}. Entries describe sensor reports, not who used a door.</p>`);
+  }
   executionHealth(compact=false) {
     const d=this.data,e=d.execution;
     if(!e)return '';
@@ -117,7 +242,10 @@ class AOSDashboardCard extends HTMLElement {
   rangeToggle() {return `<button data-range="toggle">${this.fullDay?'Show evening':'Show full day'}</button>`;}
   schedule() {
     const d=this.data,p=this.sample;
-    return this.card('Today · saved execution plan',this.timeline(d.schedule)+`<p class="note">Gold bars show desired on intervals, capped by maximum-on limits. Faded bars are elapsed planned time, not proof of execution. Safety checks and manual overrides may skip commands. Only “Replace saved plan” changes this plan.</p>`,`<div class="toolbar">${this.rangeToggle()}${this.button('regenerate','Replace saved plan')}</div>`)+this.executionHealth(true)+this.card('Tomorrow · provisional preview',this.timeline(d.tomorrow)+`<p class="note">An exploratory sample for ${d.tomorrow.day}. Tomorrow’s actual execution plan is generated separately and can differ.</p>`)+this.card('Explore a synthetic day',`<div class="tools"><span class="muted">Real AOS model · preview only</span><select aria-label="Preview day" ${this.acting?'disabled':''}><option value="0" ${this.offset===0?'selected':''}>Today</option><option value="1" ${this.offset===1?'selected':''}>Tomorrow</option></select></div><label class="slider"><span class="muted">Solar shift</span><input aria-label="Solar shift in minutes" ${this.acting?'disabled':''} type="range" min="-120" max="120" step="15" value="${this.shift}"/><output>${this.shift>=0?'+':''}${this.shift} minutes</output></label>${p?this.timeline(p):'<div class="empty">Select Resample preview to draw a new day without changing your saved schedule.</div>'}${p?`<div class="grid" style="margin-top:24px">${this.metric('Lighting events',p.events)}${this.metric('Targets with on periods',p.lit_targets)}${this.metric('Model support',pct(p.supported_slots/p.total_slots))}${this.metric('Preview sunset',this.clock(p.sunset))}</div>`:''}<p class="note">Changing the slider resamples with shifted solar conditioning. It does not change the real sunset, model training, saved plan or lights. Dinner and bedtime are not inferred by this model.</p>`,this.button('resample',this.acting?'Sampling…':'↝ Resample preview',true,(d.model.best_target_days||0)<2));
+    const saved=this.card('Today · saved execution plan',this.timeline(d.schedule)+`<p class="note">Gold bars show desired on intervals, capped by maximum-on limits. Faded bars are elapsed planned time, not proof of execution. Safety checks and manual overrides may skip commands. Only “Replace saved plan” changes this plan.</p>`+this.planPreferenceNote(),`<div class="toolbar">${this.rangeToggle()}<button data-view="preferences">Lighting preferences</button>${this.button('regenerate','Replace saved plan')}</div>`);
+    const tomorrow=this.card('Tomorrow · provisional preview',this.timeline(d.tomorrow)+this.previewPreferenceNote(d.tomorrow,true)+`<p class="note">An exploratory sample for ${escapeHTML(d.tomorrow.day)}. Tomorrow’s actual execution plan is generated separately and can differ.</p>`);
+    const preview=this.card('Explore a synthetic day',`${this.preferenceDirty('lights')?'<p class="warn">You have unsaved lighting preference edits. Previews use saved preferences.</p>':''}<div class="tools"><span class="muted">Real AOS model · preview only</span><select data-preview-day aria-label="Preview day" ${this.acting?'disabled':''}><option value="0" ${this.offset===0?'selected':''}>Today</option><option value="1" ${this.offset===1?'selected':''}>Tomorrow</option></select></div><label class="slider"><span class="muted">Solar shift</span><input data-solar-shift aria-label="Solar shift in minutes" ${this.acting?'disabled':''} type="range" min="-120" max="120" step="15" value="${this.shift}"/><output data-solar-output>${this.shift>=0?'+':''}${this.shift} minutes</output></label>${p?this.timeline(p)+this.previewPreferenceNote(p):'<div class="empty">Select Resample preview to draw a new day without changing your saved schedule.</div>'}${p?`<div class="grid" style="margin-top:24px">${this.metric('Lighting events',p.events)}${this.metric('Targets with on periods',p.lit_targets)}${this.metric('Model support',pct(p.supported_slots/p.total_slots))}${this.metric('Preview sunset',this.clock(p.sunset))}</div>`:''}<p class="note">Changing the solar slider resamples with shifted solar conditioning. It does not change the real sunset, model training, saved plan or lights. Dinner and bedtime are not inferred by this model.</p>`,this.button('resample',this.acting?'Sampling…':'↝ Resample preview',true,(d.model.best_target_days||0)<2));
+    return saved+this.executionHealth(true)+tomorrow+preview;
   }
   learning() {
     const d=this.data;
@@ -152,16 +280,22 @@ class AOSDashboardCard extends HTMLElement {
   settings() {const d=this.data;return this.card('Settings and safety',`<div class="toolbar">${this.button('enabled',d.enabled?'Disable AOS':'Enable AOS')}${this.button('dry_run',d.dry_run?'Dry run: on':'Dry run: off',false,d.enabled)}${this.button('stop','Stop')}</div><p><a href="/config/integrations/integration/adaptive_occupancy_simulator">Open AOS configuration</a></p><p class="note">Configuration changes reset AOS to disabled and dry run on. Keep only lighting devices in the target selection.</p>`)+this.card('Household interlocks',this.table(['Entity','State'],[...d.persons,d.alarm,...d.legacy].map(e=>`<tr><td>${escapeHTML(e.name)}<br><small>${escapeHTML(e.id)}</small></td><td>${escapeHTML(e.state)}</td></tr>`)))+this.card('Lighting targets',this.table(['Target','State'],d.entities.map(e=>`<tr><td>${escapeHTML(e.name)}<br><small>${escapeHTML(e.id)}</small></td><td>${escapeHTML(e.state)}</td></tr>`)))+this.card('Model and limits',this.table(['Setting','Value'],Object.entries(d.settings).filter(([,v])=>typeof v==='number').map(([k,v])=>`<tr><td>${escapeHTML(label(k))}</td><td>${v}</td></tr>`)));}
   render() {
     if(!this.config)return;
-    const view=this.config.view||'overview',d=this.data;
-    const titles={overview:'Your home, in rhythm',activity:'Live activity',schedule:'Lighting schedules',learning:'Learning your routines',history:'History & exclusions',model:'Model diagnostics',settings:'Settings & safety'};
-    this.shadowRoot.innerHTML=`<style>${styles}</style><main><header><div><div class="eyebrow">Adaptive Occupancy Simulator</div><h1>${titles[view]}</h1><div class="muted">${d?`${escapeHTML(d.timezone)} · Updated ${this.clock(d.now)}`:'Connecting to Home Assistant…'}</div></div>${this.button('refresh','Refresh')}</header>${this.error?`<div class="error" role="alert">${escapeHTML(this.error)}</div>`:''}${d?.error?`<div class="warn">AOS reports: ${escapeHTML(d.error)}</div>`:''}${d?this[view]():'<div class="card empty">Loading AOS data…</div>'}<div class="footer">AOS ${escapeHTML(d?.version||'')} · Local data · Gold: lighting patterns · Blue: time and solar association</div></main>`;
+    const view=this.localView||this.config.view||'overview',d=this.data;
+    const titles={overview:'Your home, in rhythm',activity:'Live activity',schedule:'Lighting schedules',learning:'Learning your routines',history:'History & exclusions',model:'Model diagnostics',settings:'Settings & safety',preferences:'Lighting preferences',doors:'Door activity'};
+    this.shadowRoot.innerHTML=`<style>${styles}</style><main><header><div><div class="eyebrow">Adaptive Occupancy Simulator</div><h1>${titles[view]}</h1><div class="muted">${d?`${escapeHTML(d.timezone)} · Updated ${this.clock(d.now)}`:'Connecting to Home Assistant…'}</div></div>${this.button('refresh','Refresh')}</header>${this.navigation(view)}${this.error?`<div class="error" role="alert">${escapeHTML(this.error)}</div>`:''}${d?.error?`<div class="warn">AOS reports: ${escapeHTML(d.error)}</div>`:''}${d?.preferences?.error?`<div class="warn" role="alert">Saved preferences: ${escapeHTML(d.preferences.error)}</div>`:''}${d?this[view]():'<div class="card empty">Loading AOS data…</div>'}<div class="footer">AOS ${escapeHTML(d?.version||'')} · Local data · Gold: lighting patterns · Blue: time and solar association</div></main>`;
     this.shadowRoot.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>this.action(b.dataset.action)));
+    this.shadowRoot.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>this.openView(b.dataset.view)));
     this.shadowRoot.querySelectorAll('[data-group]').forEach(b=>b.addEventListener('click',()=>{this.group=b.dataset.group;this.render();}));
     this.shadowRoot.querySelector('[data-range]')?.addEventListener('click',()=>{this.fullDay=!this.fullDay;this.render();});
-    this.shadowRoot.querySelector('select')?.addEventListener('change',e=>{this.offset=Number(e.target.value);this.sample=null;this.render();});
-    const slider=this.shadowRoot.querySelector('input[type=range]');
-    slider?.addEventListener('input',e=>{this.shift=Number(e.target.value);this.shadowRoot.querySelector('output').textContent=`${this.shift>=0?'+':''}${this.shift} minutes`;});
+    this.shadowRoot.querySelector('[data-preview-day]')?.addEventListener('change',e=>{this.offset=Number(e.target.value);this.sample=null;this.render();});
+    const slider=this.shadowRoot.querySelector('[data-solar-shift]');
+    slider?.addEventListener('input',e=>{this.shift=Number(e.target.value);this.shadowRoot.querySelector('[data-solar-output]').textContent=`${this.shift>=0?'+':''}${this.shift} minutes`;});
     slider?.addEventListener('change',()=>{if((d.model.best_target_days||0)>=2)this.action('resample');});
+    this.shadowRoot.querySelectorAll('[data-bias]').forEach(input=>input.addEventListener('input',e=>{this.editLightBias(e.target.dataset.bias,e.target.value);const text=this.biasLabel(this.lightDraft?.values[e.target.dataset.bias]||0);e.target.setAttribute('aria-valuetext',text);e.target.closest('.slider').querySelector('output').textContent=text;this.updatePreferenceEditor('lights');}));
+    this.shadowRoot.querySelectorAll('[data-bias-reset]').forEach(b=>b.addEventListener('click',()=>{this.editLightBias(b.dataset.biasReset,0);this.render();}));
+    this.shadowRoot.querySelector('[data-door-search]')?.addEventListener('input',e=>{this.doorSearch=e.target.value;this.shadowRoot.querySelector('.door-options').innerHTML=this.doorOptions();this.bindDoorChoices();});
+    this.bindDoorChoices();
+    this.shadowRoot.querySelectorAll('[data-door-page]').forEach(b=>b.addEventListener('click',()=>{if(!this.acting){this.doorPage+=b.dataset.doorPage==='next'?1:-1;this.render();}}));
   }
 }
 if (!customElements.get('aos-dashboard-card')) customElements.define('aos-dashboard-card', AOSDashboardCard);

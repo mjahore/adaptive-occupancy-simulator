@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 — 2026-12-15
+
+- Add a Lighting Preferences view with persistent per-light sliders from −1.0 to +1.0. Zero preserves baseline sampling; positive and negative adjustments reweight supported historical patterns without forcing lights on/off or changing learned evidence, readiness, solar/time matching or lighting limits.
+- Apply saved preferences to new previews and future generated plans. Keep the current saved plan until explicit regeneration; show its applied values and flag previews made with earlier preferences. Capture settings before background generation so concurrent edits cannot mix settings within one plan.
+- Add a Door Activity view with a searchable sensor selector, current reported states, and a persistent journal of the latest 500 reported open/close changes. Log only while the AOS enable switch is on, including dry runs and safety pauses. Ignore initial/reconnection/attribute-only reports; retain cover movement continuity without controlling doors or changing learning.
+- Add explicit Save/Discard, administrator-only writes, revision conflict protection, atomic small stores and verified normal-operation saves. Keep door journal data out of Recorder sensor attributes and diagnostic exports.
+- Append two tabs to the bundled dashboard and add navigation from existing Overview/Settings views. Existing 0.2.x pasted dashboards can use the features without replacement YAML; replacing the YAML is optional for dedicated tabs.
+- Preserve the learning archive, configuration fingerprint, live/dry-run authorization, current plan and all 0.2.1 device-delivery fixes. Update in HACS, restart HA and refresh the frontend. No retraining reset or changes to away/return scripts are needed.
+
 ## 0.2.1 — 2026-12-09
 
 - Isolate lighting delivery failures per device. An unresponsive light or lighting switch no longer suspends the household schedule.

@@ -73,7 +73,7 @@ async def test_dst_generates_unique_utc_slots(runtime, day, count):
     observed = []
 
     class Capture:
-        def generate(self, targets, seed):
+        def generate(self, targets, seed, *, light_biases=None):
             observed.extend(targets)
             return []
 
