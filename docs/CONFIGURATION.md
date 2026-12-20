@@ -1,6 +1,6 @@
 # Configuration and actions
 
-Household and model settings are available through the integration's Configure/options dialog. Optional per-light preferences and monitored doors are saved in the visual dashboard. There is one AOS instance per Home Assistant installation. AOS deliberately does not replace your existing Away Mode trigger.
+Household and model settings are available through the integration's Configure/options dialog. Optional per-light preferences, monitored doors and phone status are saved in the visual dashboard. There is one AOS instance per Home Assistant installation. AOS deliberately does not replace your existing Away Mode trigger.
 
 ## Household selection
 
@@ -52,9 +52,11 @@ Outside on/off, brightness, color or effect changes pause that device and releas
 
 ## Dashboard preferences
 
-The **Lighting Preferences** view provides per-target sliders from −1.0 to +1.0, with 0.0 neutral. **Door Activity** provides explicit sensor selection and a bounded journal. Both use Save/Discard and administrator permissions. These preferences are separate from Configure/options: saving them does not reset authorization, learning or the current plan. Adjustments are associated with entity IDs, so reordering lights does not move a preference to another target; newly selected targets start at zero.
+The **Lighting Preferences** view provides per-target sliders from −1.0 to +1.0, with 0.0 neutral. **Door Activity** provides explicit sensor selection and a bounded journal. **Phone status** selects Companion app notification targets and the dashboard link for an optional phone display. All three use Save/Discard and administrator permissions. These preferences are separate from Configure/options: saving them does not reset lighting authorization, learning or the current plan. Adjustments are associated with entity IDs, so reordering lights does not move a preference to another target; newly selected targets start at zero.
 
 Sliders reweight eligible observed patterns rather than creating events. Changes apply to new previews and future generated daily plans; use the existing Regenerate/Replace saved plan action to replace today's plan. Door monitoring observes selected contact/cover reports only while AOS is enabled, including dry run. See [dashboard instructions and semantics](DASHBOARDS.md).
+
+Phone status defaults to disabled, with no selected phones, dashboard path `/lovelace`, and countdown off. Select at most four individual `notify.mobile_app_*` actions. Enabling and saving during an eligible schedule period can send an initial notification; the preview alone sends nothing. Phone preference saves never start lighting or authorize live mode. A malformed optional phone setting falls back to disabled without discarding valid light biases or door selections. See [phone setup](DASHBOARDS.md#phone-status) for platform requirements, session timing, limits and diagnostics.
 
 ## Device delivery and recovery
 
@@ -105,8 +107,8 @@ Start is inclusive, end exclusive, and timezone offsets are required. Every over
 
 ## Data and removal
 
-AOS stores its model's source observations and interval exclusions in `/config/.storage/adaptive_occupancy_simulator_<entry_id>.sqlite`. Mode, cursor and recent decisions use HA Store at `/config/.storage/adaptive_occupancy_simulator.<entry_id>`. The immutable daily schedule uses a separate `adaptive_occupancy_simulator.plan.<entry_id>` HA Store file so consuming an action does not rewrite the entire plan. Dashboard preferences and the latest 500 door reports use `adaptive_occupancy_simulator.preferences.<entry_id>` and `adaptive_occupancy_simulator.doors.<entry_id>` in the same directory. Include all five files in backups. The sparse fitted tables are reconstructed from retained observations at startup; no information necessary to rebuild the model is lost.
+AOS stores its model's source observations and interval exclusions in `/config/.storage/adaptive_occupancy_simulator_<entry_id>.sqlite`. Mode, cursor and recent decisions use HA Store at `/config/.storage/adaptive_occupancy_simulator.<entry_id>`. The immutable daily schedule uses a separate `adaptive_occupancy_simulator.plan.<entry_id>` HA Store file so consuming an action does not rewrite the entire plan. Dashboard preferences and the latest 500 door reports use `adaptive_occupancy_simulator.preferences.<entry_id>` and `adaptive_occupancy_simulator.doors.<entry_id>` in the same directory. Optional phone request counts and outstanding dismissal tracking use `adaptive_occupancy_simulator.phone.<entry_id>`. Include all six files, where present, in backups. The sparse fitted tables are reconstructed from retained observations at startup; no information necessary to rebuild the model is lost.
 
 Changing ordered lights, people, alarm mapping, legacy sentinels or location invalidates incompatible training frames. Changing integration Configure/options settings invalidates the daily plan and resets disabled/dry run; dashboard preferences do not. Retention deletions reuse SQLite pages but do not necessarily shrink the file immediately.
 
-To remove: stop AOS, restore the scripts as described in Migration, remove its integration entry, remove the custom component through HACS or the filesystem, and restart. Archive files are retained for recovery; remove the five AOS-specific storage files only after stopping HA and keeping a backup. Never remove `home-assistant_v2.db`.
+To remove: disable phone status and stop AOS, restore the scripts as described in Migration, remove its integration entry, remove the custom component through HACS or the filesystem, and restart. Archive files are retained for recovery; remove the six AOS-specific storage files only after stopping HA and keeping a backup. Never remove `home-assistant_v2.db`.

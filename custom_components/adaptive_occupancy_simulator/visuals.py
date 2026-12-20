@@ -338,4 +338,6 @@ async def dashboard_data(runtime, *, resample=False, day_offset=0, solar_shift=0
             },
             "door_activity": runtime.door_activity.snapshot(),
             "door_candidates": runtime.door_activity.candidates(),
+            "phone_status": runtime.phone_status.snapshot(),
+            "phone_candidates": runtime.phone_status.candidates(),
         }

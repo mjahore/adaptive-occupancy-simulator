@@ -2,20 +2,22 @@
 const escapeHTML = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pct = (v) => v == null ? '—' : `${Math.round(v * 100)}%`;
 const label = (v) => String(v || '').replaceAll('_', ' ');
-const views = ['overview', 'activity', 'schedule', 'learning', 'history', 'model', 'settings', 'preferences', 'doors'];
+const views = ['overview', 'activity', 'schedule', 'learning', 'history', 'model', 'settings', 'preferences', 'doors', 'phone'];
+const preferenceEditors = {lights:{draft:'lightDraft',suffix:'light'},doors:{draft:'doorDraft',suffix:'door'},phone:{draft:'phoneDraft',suffix:'phone'}};
 const styles = `
 :host{display:block;color:var(--primary-text-color,#202124);font-family:var(--paper-font-body1_-_font-family,system-ui,sans-serif)}
 *{box-sizing:border-box}main{max-width:1120px;margin:0 auto;padding:12px 12px 36px}header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:8px 0 24px}h1{font-size:26px;letter-spacing:-.7px;margin:0 0 5px}h2{font-size:18px;margin:0;font-weight:650}h3{font-size:14px;margin:0 0 12px}p{line-height:1.55;margin:12px 0 0}.muted,.note{color:var(--secondary-text-color,#73777d);font-size:12px;line-height:1.6}.note{margin-top:16px}.eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:var(--secondary-text-color,#73777d);margin-bottom:8px}
 .card{background:var(--ha-card-background,var(--card-background-color,#fff));border:1px solid var(--divider-color,#e6e8eb);border-radius:18px;padding:24px;margin-bottom:18px;box-shadow:0 2px 5px #00000003}.heading,.tools{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.heading{margin-bottom:20px}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}.two>.card{margin:0 0 18px}.metric{font-size:27px;font-weight:650;letter-spacing:-.5px;line-height:1.5}.metric small{font-size:14px;font-weight:400;color:var(--secondary-text-color,#73777d)}.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:20px;font-size:12px;background:#5a94df16;color:var(--primary-text-color,#202124)}.dot{width:7px;height:7px;border-radius:50%;background:#5a94df}.gold .dot{background:#dba53a}.warn{background:#dfa43118;padding:12px 16px;border-radius:10px;line-height:1.6;margin-bottom:16px}.error{background:#d24a4a16;padding:12px;border-radius:10px;white-space:pre-wrap}
 button,select{font:inherit;font-size:13px;color:inherit;background:var(--ha-card-background,var(--card-background-color,#fff));border:1px solid var(--divider-color,#ddd);border-radius:20px;padding:8px 14px;cursor:pointer}button:hover{background:#7b8ca314}button:disabled{opacity:.45;cursor:default}button.primary{background:#dba53a;color:#241a04;border-color:#dba53a}button.selected{background:#5a94df16;border-color:#5a94df;color:var(--primary-text-color,#202124)}.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}a{color:var(--primary-color,#4084cb)}.scroll{overflow-x:auto;max-width:100%;overscroll-behavior-x:contain}svg{display:block;width:100%;height:auto;min-width:650px}.chart text{fill:var(--primary-text-color,#202124);font-size:14px}.chart .small{fill:var(--secondary-text-color,#777);font-size:12px}.track{fill:var(--secondary-background-color,#f3f4f6)}.line{stroke:var(--divider-color,#e7e8eb);stroke-width:1}.bar{fill:#dba53a}.past{opacity:.5}.axis{font-size:12px}.empty{padding:35px 15px;text-align:center;border-radius:12px;background:var(--secondary-background-color,#f6f7f8);color:var(--secondary-text-color,#73777d);line-height:1.6}.slider{display:flex;align-items:center;gap:16px;margin:20px 0}.slider input{width:100%;accent-color:#dba53a;cursor:pointer}.slider output{min-width:100px;text-align:right;font-size:13px}.progress{height:6px;border-radius:8px;background:var(--secondary-background-color,#f1f2f3);margin:12px 0}.progress span{display:block;height:100%;border-radius:8px;background:#dba53a}.legend{display:flex;gap:20px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:var(--secondary-text-color,#73777d)}.swatch{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}.table{width:100%;border-collapse:collapse;font-size:13px}.table th,.table td{text-align:left;padding:11px 8px;border-bottom:1px solid var(--divider-color,#eee);vertical-align:top;overflow-wrap:anywhere}.table th{font-size:11px;font-weight:500;color:var(--secondary-text-color,#777);text-transform:uppercase;letter-spacing:.7px}.table td small{color:var(--secondary-text-color,#777)}.coverage{display:flex;gap:3px;align-items:flex-end;height:64px;margin:20px 0 8px}.coverage span{flex:1;min-width:3px;border-radius:3px 3px 0 0;background:#dba53a}.coverage .gap{background:var(--divider-color,#eee)}.solar-row{display:grid;grid-template-columns:145px 1fr 155px;gap:12px;align-items:center;margin:20px 0;font-size:13px}.solar-track{height:9px;background:var(--secondary-background-color,#f1f2f3);border-radius:5px;position:relative}.solar-fill{position:absolute;height:9px;background:#5895e2;border-radius:5px}.solar-ci{position:absolute;top:-4px;height:17px;border-left:2px solid var(--primary-text-color,#333);border-right:2px solid var(--primary-text-color,#333);border-top:1px solid var(--primary-text-color,#333);opacity:.6}.solar-zero{position:absolute;left:50%;top:-3px;height:15px;border-left:1px solid var(--secondary-text-color,#999)}.right{text-align:right}.tight{margin:0}.subtle{padding:0;border:0;background:transparent}.footer{font-size:11px;color:var(--secondary-text-color,#888);text-align:center;margin-top:24px}
 .feature-nav{margin:-4px 0 20px}.preference-row{padding:20px 0;border-bottom:1px solid var(--divider-color,#eee)}.preference-row:first-child{padding-top:8px}.preference-row .slider{margin:16px 0 6px}.preference-row input[type=range]{min-height:32px}.preference-row output{min-width:165px}.bias-scale{display:flex;justify-content:space-between;gap:12px;font-size:11px;color:var(--secondary-text-color,#73777d);padding-right:181px}.preference-actions{margin-top:20px}.door-search{display:block;width:100%;margin:20px 0 12px;padding:12px;border:1px solid var(--divider-color,#ddd);border-radius:10px;color:inherit;background:var(--ha-card-background,var(--card-background-color,#fff));font:inherit}.door-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:360px;overflow-y:auto}.door-option{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid var(--divider-color,#eee);border-radius:10px;cursor:pointer;overflow-wrap:anywhere}.door-option input{margin-top:4px;accent-color:#dba53a}.door-option small{display:block;font-size:11px;color:var(--secondary-text-color,#73777d);margin-top:4px}.door-option strong{font-size:13px}.journal-footer{margin-top:16px}.status-line{min-height:20px}
+.phone-toggle{display:flex;align-items:flex-start;gap:10px;cursor:pointer;margin:18px 0}.phone-toggle input{margin-top:5px;accent-color:#dba53a}.phone-toggle small{display:block;color:var(--secondary-text-color,#73777d);font-size:12px;line-height:1.6;margin-top:5px}.phone-field{margin-top:22px}.phone-path{display:block;width:100%;margin:8px 0;padding:12px;border:1px solid var(--divider-color,#ddd);border-radius:10px;color:inherit;background:var(--ha-card-background,var(--card-background-color,#fff));font:inherit}.phone-preview{padding:18px 20px;border:1px solid var(--divider-color,#ddd);border-radius:16px;background:var(--secondary-background-color,#f6f7f8);overflow-wrap:anywhere}.phone-preview h3{font-size:16px;margin:6px 0}.phone-preview p{white-space:pre-wrap;margin:6px 0}.phone-windows{display:flex;flex-wrap:wrap;gap:12px 24px;margin-top:16px}.phone-windows div{font-size:13px}.phone-windows small{display:block;color:var(--secondary-text-color,#73777d);font-size:11px;margin-bottom:3px}
 @media(max-width:650px){main{padding:5px 4px 24px}.card{padding:18px 14px;border-radius:14px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.two{grid-template-columns:1fr;gap:0}h1{font-size:23px}.heading{gap:12px;margin-bottom:16px}.solar-row{grid-template-columns:95px 1fr 88px;font-size:11px;gap:8px}.metric{font-size:24px}.slider{gap:8px}.toolbar{gap:6px}button,select{padding:8px 11px}header{margin-bottom:18px}.chart-label{max-width:90px}.preference-row .slider{flex-wrap:wrap}.preference-row output{width:100%;text-align:left}.bias-scale{padding-right:0}.door-options{grid-template-columns:1fr}}
 `;
 class AOSDashboardCard extends HTMLElement {
   constructor() {super(); this.attachShadow({mode:'open'}); this.group='all'; this.fullDay=false; this.shift=0; this.offset=0; this.request=0; this.preferenceFeedback={}; this.preferenceConflicts={}; this.doorSearch=''; this.doorPage=0;}
   setConfig(config) {if (!views.includes(config.view || 'overview')) throw Error('Choose an AOS dashboard view'); if(this.config && this.config.view!==config.view)this.localView=null; this.config=config; this.render();}
   set hass(value) {const first=!this._hass; this._hass=value; if(first && this.isConnected) this.refresh();}
-  connectedCallback() {this.timer=setInterval(()=>{if(!this.acting&&!this.shadowRoot.activeElement?.matches('[data-bias], [data-door-search], [data-door-entity]'))this.refresh();},30000); if(this._hass) this.refresh();}
+  connectedCallback() {this.timer=setInterval(()=>{if(!this.acting&&!this.shadowRoot.activeElement?.matches('[data-bias], [data-door-search], [data-door-entity], [data-phone-field], [data-phone-target]'))this.refresh();},30000); if(this._hass) this.refresh();}
   disconnectedCallback() {clearInterval(this.timer); this.request++; this.loading=false;}
   getCardSize() {return 18;}
   getGridOptions() {return {columns:36,min_columns:12,rows:'auto'};}
@@ -35,8 +37,11 @@ class AOSDashboardCard extends HTMLElement {
     const d=this.data;
     if(key==='save_light_preferences'){await this.savePreferences('lights');return;}
     if(key==='save_door_preferences'){await this.savePreferences('doors');return;}
+    if(key==='save_phone_preferences'){await this.savePreferences('phone');return;}
     if(key==='discard_light_preferences'){await this.discardPreferences('lights');return;}
     if(key==='discard_door_preferences'){await this.discardPreferences('doors');return;}
+    if(key==='discard_phone_preferences'){await this.discardPreferences('phone');return;}
+    if(key==='phone_use_dashboard'){this.editPhoneField('dashboard_path',window.location?.pathname||'');this.render();return;}
     if(key==='reset_light_preferences'){for(const entity of d.entities)this.editLightBias(entity.id,0);this.render();return;}
     if(key==='resample') {
       this.acting=true; this.sample=null; const offset=this.offset,shift=this.shift; this.render();
@@ -57,8 +62,8 @@ class AOSDashboardCard extends HTMLElement {
   table(headers,rows) {return `<div class="scroll"><table class="table"><thead><tr>${headers.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;}
   navigation(view) {
     const origin=this.config?.view||'overview';
-    if(!['overview','settings','preferences','doors'].includes(view)&&view===origin)return '';
-    return `<nav class="toolbar feature-nav" aria-label="AOS tools">${view!==origin?`<button data-view="${origin}" ${this.acting?'disabled':''}>Back to dashboard</button>`:''}${[['preferences','Lighting preferences'],['doors','Door activity']].map(([key,title])=>`<button data-view="${key}" class="${view===key?'selected':''}" ${view===key?'aria-current="page"':''} ${this.acting?'disabled':''}>${title}</button>`).join('')}</nav>`;
+    if(!['overview','settings','preferences','doors','phone'].includes(view)&&view===origin)return '';
+    return `<nav class="toolbar feature-nav" aria-label="AOS tools">${view!==origin?`<button data-view="${origin}" ${this.acting?'disabled':''}>Back to dashboard</button>`:''}${[['preferences','Lighting preferences'],['doors','Door activity'],['phone','Phone status']].map(([key,title])=>`<button data-view="${key}" class="${view===key?'selected':''}" ${view===key?'aria-current="page"':''} ${this.acting?'disabled':''}>${title}</button>`).join('')}</nav>`;
   }
   openView(view) {if(views.includes(view)&&!this.acting){this.localView=view;this.render();}}
   savedBiases() {return Object.fromEntries((this.data?.entities||[]).map(e=>[e.id,Number(this.data?.preferences?.light_biases?.[e.id])||0]));}
@@ -79,50 +84,88 @@ class AOSDashboardCard extends HTMLElement {
     this.doorDraft.values=selected?[...new Set([...this.doorDraft.values,id])]:this.doorDraft.values.filter(e=>e!==id);
     if(!this.preferenceConflicts.doors)this.preferenceFeedback.doors=null;
   }
+  savedPhoneSettings() {
+    const saved=this.data?.preferences?.phone_status||{};
+    return {enabled:saved.enabled===true,targets:[...(saved.targets||[])],dashboard_path:saved.dashboard_path??'/lovelace',countdown:saved.countdown===true};
+  }
+  beginPhoneEdit() {
+    if(!this.phoneDraft){const saved=this.savedPhoneSettings();this.phoneDraft={revision:this.data.preferences.revision,base:{...saved,targets:[...saved.targets]},values:{...saved,targets:[...saved.targets]}};}
+    return this.phoneDraft.values;
+  }
+  editPhoneField(field,value) {
+    if(!this.data?.preferences||!['enabled','dashboard_path','countdown'].includes(field))return;
+    const values=this.beginPhoneEdit();values[field]=field==='dashboard_path'?String(value):value===true;
+    if(!this.preferenceConflicts.phone)this.preferenceFeedback.phone=null;
+  }
+  editPhoneTarget(id,selected) {
+    if(!this.data?.preferences)return;
+    const saved=this.savedPhoneSettings(),current=this.phoneDraft?.values||saved;
+    if(selected&&(!/^notify\.mobile_app_[a-z0-9_]+$/.test(id)||(!saved.targets.includes(id)&&!this.data.phone_candidates?.some(e=>e.id===id))))return;
+    if(selected&&!current.targets.includes(id)&&current.targets.length>=4)return;
+    const values=this.beginPhoneEdit();values.targets=selected?[...new Set([...values.targets,id])]:values.targets.filter(e=>e!==id);
+    if(!this.preferenceConflicts.phone)this.preferenceFeedback.phone=null;
+  }
+  phoneValidation() {
+    const value=this.phoneDraft?.values||this.savedPhoneSettings(),path=value.dashboard_path;
+    if(value.targets.length>4)return 'Select up to four phones.';
+    if(value.enabled&&!value.targets.length)return 'Select at least one phone before enabling phone status.';
+    if(typeof path!=='string'||path.length>256||path.match(/^\/(?:[A-Za-z0-9][A-Za-z0-9_/-]*)?$/)?.[0]!==path)return 'Use / or a dashboard path starting with a slash followed by a letter or number. Use only letters, numbers, slashes, underscores or hyphens, up to 256 characters. Leave out the server address, query and fragment.';
+    return '';
+  }
   preferenceDirty(kind) {
     if(kind==='lights')return !!this.lightDraft&&(this.data?.entities||[]).some(e=>(this.lightDraft.values[e.id]||0)!==(this.lightDraft.base[e.id]||0));
-    return !!this.doorDraft&&JSON.stringify([...this.doorDraft.values].sort())!==JSON.stringify([...this.doorDraft.base].sort());
+    if(kind==='doors')return !!this.doorDraft&&JSON.stringify([...this.doorDraft.values].sort())!==JSON.stringify([...this.doorDraft.base].sort());
+    if(kind==='phone'&&this.phoneDraft){const {base,values}=this.phoneDraft;return values.enabled!==base.enabled||values.countdown!==base.countdown||values.dashboard_path!==base.dashboard_path||JSON.stringify([...values.targets].sort())!==JSON.stringify([...base.targets].sort());}
+    return false;
   }
-  preferenceCanSave(kind) {return (this.preferenceDirty(kind)||!!this.data?.preferences?.error)&&!this.preferenceConflicts[kind];}
+  preferenceCanSave(kind) {return (this.preferenceDirty(kind)||!!this.data?.preferences?.error||(kind==='phone'&&!!this.data?.preferences?.phone_error))&&!this.preferenceConflicts[kind]&&!(kind==='phone'&&this.phoneValidation());}
   preferenceStatus(kind) {
-    return this.preferenceFeedback[kind]||{kind:'note',text:this.data?.preferences?.error?'The settings shown have not been saved. Review them and select Save.':this.preferenceDirty(kind)?'Unsaved changes.':kind==='lights'?'Saved preferences.':'Saved door selection.'};
+    return this.preferenceFeedback[kind]||(kind==='phone'&&this.phoneValidation()?{kind:'error',text:this.phoneValidation()}:null)||{kind:'note',text:this.data?.preferences?.error||(kind==='phone'&&this.data?.preferences?.phone_error)?'The settings shown have not been saved. Review them and select Save.':this.preferenceDirty(kind)?'Unsaved changes.':kind==='lights'?'Saved preferences.':kind==='doors'?'Saved door selection.':'Saved phone settings.'};
   }
   preferenceStatusHTML(kind) {
     const status=this.preferenceStatus(kind);
     return `<p class="status-line ${status.kind==='error'?'error':'note'}" role="${status.kind==='error'?'alert':'status'}" data-preference-status="${kind}">${escapeHTML(status.text)}</p>`;
   }
   updatePreferenceEditor(kind) {
-    const status=this.preferenceStatus(kind),line=this.shadowRoot.querySelector(`[data-preference-status="${kind}"]`),suffix=kind==='lights'?'light':'door';
+    const status=this.preferenceStatus(kind),line=this.shadowRoot.querySelector(`[data-preference-status="${kind}"]`),editor=preferenceEditors[kind],suffix=editor.suffix;
     if(line){line.textContent=status.text;line.className=`status-line ${status.kind==='error'?'error':'note'}`;line.setAttribute('role',status.kind==='error'?'alert':'status');}
     const save=this.shadowRoot.querySelector(`[data-action="save_${suffix}_preferences"]`),discard=this.shadowRoot.querySelector(`[data-action="discard_${suffix}_preferences"]`);
     if(save)save.disabled=!!this.acting||!this.preferenceCanSave(kind);
-    if(discard)discard.disabled=!!this.acting||!(kind==='lights'?this.lightDraft:this.doorDraft);
+    if(discard)discard.disabled=!!this.acting||!this[editor.draft];
     if(kind==='lights')this.shadowRoot.querySelectorAll('[data-bias-reset]').forEach(b=>{b.disabled=!!this.acting||!(this.lightDraft?.values||this.savedBiases())[b.dataset.biasReset];});
+    if(kind==='phone'){
+      const selected=(this.phoneDraft?.values||this.savedPhoneSettings()).targets;
+      this.shadowRoot.querySelectorAll('[data-phone-target]').forEach(input=>{input.disabled=!!this.acting||(!selected.includes(input.dataset.phoneTarget)&&selected.length>=4);});
+      const count=this.shadowRoot.querySelector('[data-phone-selection-count]');if(count)count.textContent=`${selected.length} of 4 phones selected`;
+    }
   }
   async savePreferences(kind) {
-    if(this.acting||!this.preferenceCanSave(kind))return;
-    let draft=kind==='lights'?this.lightDraft:this.doorDraft;
+    const editor=preferenceEditors[kind];
+    if(!editor||this.acting||!this.preferenceCanSave(kind))return;
+    let draft=this[editor.draft];
     if(!draft){
       const revision=this.data.preferences.revision;
       if(kind==='lights'){const values=this.savedBiases();draft=this.lightDraft={revision,base:{...values},values};}
-      else {const values=[...(this.data.preferences.door_sensors||[])];draft=this.doorDraft={revision,base:[...values],values};}
+      else if(kind==='doors'){const values=[...(this.data.preferences.door_sensors||[])];draft=this.doorDraft={revision,base:[...values],values};}
+      else {this.beginPhoneEdit();draft=this.phoneDraft;}
     }
     const payload={type:'adaptive_occupancy_simulator/set_preferences',expected_revision:draft.revision};
     if(kind==='lights')payload.light_biases=Object.fromEntries(this.data.entities.map(e=>[e.id,draft.values[e.id]??this.savedBiases()[e.id]??0]));
-    else payload.door_sensors=[...draft.values].sort();
+    else if(kind==='doors')payload.door_sensors=[...draft.values].sort();
+    else payload.phone_status={...draft.values,targets:[...draft.values.targets].sort()};
     this.acting=true;this.preferenceFeedback[kind]=null;this.render();
     try {
       const result=await this._hass.callWS(payload),saved=result?.preferences;
       if(!saved||!Number.isInteger(saved.revision))throw Error('The saved preference response was incomplete. Refresh before trying again.');
       this.data.preferences=saved;
-      // Our own field-only save can safely advance an untouched second editor.
-      const other=kind==='lights'?this.doorDraft:this.lightDraft;
-      if(other?.revision===draft.revision)other.revision=saved.revision;
-      if(kind==='lights'){this.lightDraft=null;this.sample=null;}
-      else {this.doorDraft=null;this.doorPage=0;}
+      // A field-only save advances the other editors without replacing their drafts.
+      for(const [otherKind,otherEditor] of Object.entries(preferenceEditors)){const other=this[otherEditor.draft];if(otherKind!==kind&&other?.revision===draft.revision)other.revision=saved.revision;}
+      this[editor.draft]=null;
+      if(kind==='lights')this.sample=null;
+      if(kind==='doors')this.doorPage=0;
       if(this.data.plan_preferences)this.data.plan_preferences={...this.data.plan_preferences,matches_current:!this.biasesDiffer(this.data.plan_preferences.light_biases)};
       this.preferenceConflicts[kind]=false;
-      this.preferenceFeedback[kind]={kind:'note',text:kind==='lights'?'Preferences saved. New previews and future plans will use them. The saved schedule has not been replaced.':'Monitored doors saved. New events use this selection while AOS is enabled.'};
+      this.preferenceFeedback[kind]={kind:'note',text:kind==='lights'?'Preferences saved. New previews and future plans will use them. The saved schedule has not been replaced.':kind==='doors'?'Monitored doors saved. New events use this selection while AOS is enabled.':'Phone settings saved. Check the request status below for service results.'};
       this.error='';
       await this.refresh(true);
     } catch(e) {
@@ -133,7 +176,8 @@ class AOSDashboardCard extends HTMLElement {
     } finally {this.acting=false;this.render();}
   }
   async discardPreferences(kind) {
-    if(kind==='lights')this.lightDraft=null;else this.doorDraft=null;
+    const editor=preferenceEditors[kind];if(!editor)return;
+    this[editor.draft]=null;
     this.preferenceFeedback[kind]=null;this.preferenceConflicts[kind]=false;this.render();
     await this.refresh(true);
   }
@@ -173,6 +217,28 @@ class AOSDashboardCard extends HTMLElement {
     const logging=!saved.length?'No doors selected':journal.logging?'Recording while AOS is enabled':'Paused · AOS is disabled';
     const rows=page.map(event=>{const stamp=Date.parse(event.time)/1000;return `<tr><td>${Number.isFinite(stamp)?escapeHTML(this.date(stamp))+'<br>'+this.clock(stamp,true):'Unknown time'}</td><td>${escapeHTML(this.name(event.entity))}</td><td>${escapeHTML(this.doorState(event.state))}</td><td>${event.dry_run?'Dry run':'Live AOS'}</td></tr>`;});
     return this.card('Choose monitored doors',`<p>Select the contacts whose reported open/closed changes you want to record while AOS is enabled. Door monitoring is read-only, and it also records real sensor events during dry run.</p>${journal.error?`<p class="error" role="alert">Door journal: ${escapeHTML(journal.error)}</p>`:''}<input class="door-search" type="search" data-door-search aria-label="Find door contacts" placeholder="Find by name or entity" value="${escapeHTML(this.doorSearch)}" ${this.acting?'disabled':''}/><div class="door-options" role="group" aria-label="Door contacts to monitor">${this.doorOptions()}</div><div class="toolbar preference-actions">${this.button('save_door_preferences','Save monitored doors',true,!this.preferenceCanSave('doors'))}${this.button('discard_door_preferences','Discard edits',false,!this.doorDraft)}</div>${this.preferenceStatusHTML('doors')}`)+this.card('Current reported door states',`${sensors.length?this.table(['Door','Reported state'],sensors.map(e=>`<tr><td>${escapeHTML(this.name(e.id))}</td><td>${escapeHTML(this.doorState(e.state))}</td></tr>`)):'<div class="empty">Choose doors above and save your selection to start monitoring.</div>'}<p class="note">Current reports are separate from the event journal. Unknown, unavailable and moving states are shown as reported.</p>`,`<span class="pill"><i class="dot"></i>${logging}</span>`)+this.card('Door activity journal',`${rows.length?this.table(['Time','Door','Reported state','AOS mode'],rows):'<div class="empty">No recorded door changes yet.</div>'}<div class="tools journal-footer"><span class="muted">${events.length?`${first+1}–${last} of ${events.length} retained events`:'0 retained events'} · Newest first</span><div class="toolbar"><button data-door-page="previous" ${!this.doorPage||this.acting?'disabled':''}>Previous</button><button data-door-page="next" ${last>=events.length||this.acting?'disabled':''}>Next</button></div></div><p class="note">Up to ${Number(journal.limit)||500} recent events are retained, including after AOS stops or the selection changes. Times use ${escapeHTML(d.timezone)}. Entries describe sensor reports, not who used a door.</p>`);
+  }
+  phoneOptions() {
+    const saved=this.savedPhoneSettings(),selected=(this.phoneDraft?.values||saved).targets,map=new Map((this.data.phone_candidates||[]).map(e=>[e.id,e]));
+    for(const id of new Set([...saved.targets,...selected]))if(!map.has(id))map.set(id,{id,name:label(id.replace(/^notify\.mobile_app_/,'')),available:false});
+    return [...map.values()].sort((a,b)=>String(a.name||a.id).localeCompare(String(b.name||b.id))).map(target=>`<label class="door-option"><input type="checkbox" data-phone-target="${escapeHTML(target.id)}" ${selected.includes(target.id)?'checked':''} ${this.acting||(!selected.includes(target.id)&&selected.length>=4)?'disabled':''}/><span><strong>${escapeHTML(target.name||target.id)}</strong><small>${escapeHTML(target.id)}${target.available===false?' · Service unavailable':''}</small></span></label>`).join('')||'<div class="empty">No Companion app notification services are available yet. Register the phone with the Home Assistant Companion app, then refresh this panel.</div>';
+  }
+  phoneTime(value,seconds=false) {
+    if(value==null||value==='')return '—';
+    const stamp=typeof value==='number'?value:Date.parse(value)/1000;
+    return Number.isFinite(stamp)?escapeHTML(`${this.date(stamp)} ${this.clock(stamp,seconds)}`):'—';
+  }
+  phone() {
+    const d=this.data,p=d.phone_status;
+    if(!d.preferences?.phone_status||!p)return this.card('Phone status','<p>Update and restart AOS to configure ongoing phone status.</p>');
+    const saved=this.savedPhoneSettings(),values=this.phoneDraft?.values||saved,preview=p.preview||{};
+    const status=({disabled:'Phone status is off',aos_disabled:'Waiting for AOS to be enabled',outside_window:'Waiting for a lighting window',active:'Lighting window active',storage_error:'Phone status storage needs attention',closing:'Closing previous phone status'})[p.status]||label(p.status);
+    const setup=this.card('Set up phone status',`<p>Show an ongoing AOS status on selected Companion app phones around the saved lighting schedule. It follows scheduled lighting periods and requests dismissal when a period ends or AOS stops.</p>${d.preferences.phone_error?`<p class="error" role="alert">Saved phone settings: ${escapeHTML(d.preferences.phone_error)}</p>`:''}<label class="phone-toggle"><input type="checkbox" data-phone-field="enabled" ${values.enabled?'checked':''} ${this.acting?'disabled':''}/><span><strong>Enable ongoing phone status</strong><small>Saving enabled settings while AOS is enabled during a lighting window may start or update the selected phones.</small></span></label><h3>Select up to four phones</h3><div class="door-options" role="group" aria-label="Companion app phones">${this.phoneOptions()}</div><p class="note" data-phone-selection-count>${values.targets.length} of 4 phones selected</p><div class="phone-field"><label for="aos-phone-path"><strong>Dashboard to open from the phone</strong></label><input class="phone-path" id="aos-phone-path" data-phone-field="dashboard_path" type="text" maxlength="256" spellcheck="false" autocomplete="off" autocapitalize="none" aria-describedby="aos-phone-path-help" value="${escapeHTML(values.dashboard_path)}" placeholder="/lovelace" ${this.acting?'disabled':''}/><div class="tools"><span class="muted" id="aos-phone-path-help">Use your dashboard path, for example /aos-dashboard/overview. Leave out the server address.</span>${this.button('phone_use_dashboard','Use this dashboard')}</div></div><label class="phone-toggle"><input type="checkbox" data-phone-field="countdown" ${values.countdown?'checked':''} ${this.acting?'disabled':''}/><span><strong>Show countdown to the next planned action</strong><small>On iPhone the timer can replace the status text. Countdown is omitted while AOS is paused or in dry run.</small></span></label><div class="toolbar preference-actions">${this.button('save_phone_preferences','Save phone settings',true,!this.preferenceCanSave('phone'))}${this.button('discard_phone_preferences','Discard edits',false,!this.phoneDraft)}</div>${this.preferenceStatusHTML('phone')}<p class="note">Requires a compatible Home Assistant Companion app, iOS 17.2+ or Android 16+, and access to Home Assistant while away. iPhone availability can depend on the app version, including beta support. The initial notification may alert even when updates are quiet. <a href="https://github.com/mjahore/adaptive-occupancy-simulator/blob/main/docs/DASHBOARDS.md#phone-status" target="_blank" rel="noopener noreferrer">Phone setup and behavior</a></p>`,`<span class="pill"><i class="dot"></i>Saved: ${saved.enabled?'Enabled':'Off'}</span>`);
+    const count=value=>Number.isFinite(Number(value))?Number(value).toLocaleString():'—',next=preview.next_action;
+    const windows=[p.window?`<div><small>Current lighting window</small>${this.phoneTime(p.window.start)} – ${this.phoneTime(p.window.end)}</div>`:'',p.next_window?`<div><small>Next lighting window</small>${this.phoneTime(p.next_window.start)} – ${this.phoneTime(p.next_window.end)}</div>`:'',p.next_update?`<div><small>Next update check</small>${this.phoneTime(p.next_update)}</div>`:''].join('');
+    const summary=this.card('Status preview',`<div class="phone-preview"><div class="eyebrow">AOS · read-only preview</div><h3>${escapeHTML(preview.title||'Adaptive Occupancy Simulator')}</h3><p>${escapeHTML(preview.message||'Waiting for current AOS status.')}</p><div class="muted">${preview.dry_run?'Dry run · ':''}${count(preview.reported_on)} reported on · ${count(preview.unknown)} unknown</div>${next?`<p class="muted">Next planned action: ${escapeHTML(next.name||this.name(next.entity))} ${next.on?'on':'off'} · ${this.phoneTime(next.time)}</p>`:''}</div>${windows?`<div class="phone-windows">${windows}</div>`:''}<p class="note">This preview reads the current AOS state without sending a phone request. The phone layout depends on its app and operating system. Listed actions are planned, and light counts use Home Assistant’s reported states.</p>`,`<span class="pill"><i class="dot"></i>${escapeHTML(status)}</span>`);
+    const rows=(p.targets||[]).map(target=>`<tr><td>${escapeHTML(target.name||target.id)}<br><small>${escapeHTML(target.id)}${target.available===false?' · Service unavailable':''}</small></td><td>${count(target.requests_today)} / ${count(p.daily_limit)}</td><td><small>Last request</small><br>${target.last_request?this.phoneTime(target.last_request,true):'No request yet'}<br><small>Last service completion</small><br>${target.last_completed?this.phoneTime(target.last_completed,true):'No completion recorded'}</td><td>${escapeHTML(target.error||'No error recorded')}${target.cooldown_until?`<div class="note tight">Cooldown until ${this.phoneTime(target.cooldown_until,true)}</div>`:''}</td></tr>`);
+    return setup+summary+this.card('Phone request status',`${p.error?`<p class="error" role="alert">${escapeHTML(p.error)}</p>`:''}${rows.length?this.table(['Phone','AOS requests today','Request / completion','Last error'],rows):'<div class="empty">No phone request details yet.</div>'}<p class="note">Service completion means Home Assistant’s notification action returned. It does not confirm that a phone received or displayed the update. Request counts reset at midnight UTC; timestamps above use ${escapeHTML(d.timezone)}.</p>`);
   }
   executionHealth(compact=false) {
     const d=this.data,e=d.execution;
@@ -281,7 +347,7 @@ class AOSDashboardCard extends HTMLElement {
   render() {
     if(!this.config)return;
     const view=this.localView||this.config.view||'overview',d=this.data;
-    const titles={overview:'Your home, in rhythm',activity:'Live activity',schedule:'Lighting schedules',learning:'Learning your routines',history:'History & exclusions',model:'Model diagnostics',settings:'Settings & safety',preferences:'Lighting preferences',doors:'Door activity'};
+    const titles={overview:'Your home, in rhythm',activity:'Live activity',schedule:'Lighting schedules',learning:'Learning your routines',history:'History & exclusions',model:'Model diagnostics',settings:'Settings & safety',preferences:'Lighting preferences',doors:'Door activity',phone:'Phone status'};
     this.shadowRoot.innerHTML=`<style>${styles}</style><main><header><div><div class="eyebrow">Adaptive Occupancy Simulator</div><h1>${titles[view]}</h1><div class="muted">${d?`${escapeHTML(d.timezone)} · Updated ${this.clock(d.now)}`:'Connecting to Home Assistant…'}</div></div>${this.button('refresh','Refresh')}</header>${this.navigation(view)}${this.error?`<div class="error" role="alert">${escapeHTML(this.error)}</div>`:''}${d?.error?`<div class="warn">AOS reports: ${escapeHTML(d.error)}</div>`:''}${d?.preferences?.error?`<div class="warn" role="alert">Saved preferences: ${escapeHTML(d.preferences.error)}</div>`:''}${d?this[view]():'<div class="card empty">Loading AOS data…</div>'}<div class="footer">AOS ${escapeHTML(d?.version||'')} · Local data · Gold: lighting patterns · Blue: time and solar association</div></main>`;
     this.shadowRoot.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>this.action(b.dataset.action)));
     this.shadowRoot.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>this.openView(b.dataset.view)));
@@ -296,6 +362,8 @@ class AOSDashboardCard extends HTMLElement {
     this.shadowRoot.querySelector('[data-door-search]')?.addEventListener('input',e=>{this.doorSearch=e.target.value;this.shadowRoot.querySelector('.door-options').innerHTML=this.doorOptions();this.bindDoorChoices();});
     this.bindDoorChoices();
     this.shadowRoot.querySelectorAll('[data-door-page]').forEach(b=>b.addEventListener('click',()=>{if(!this.acting){this.doorPage+=b.dataset.doorPage==='next'?1:-1;this.render();}}));
+    this.shadowRoot.querySelectorAll('[data-phone-field]').forEach(input=>{const path=input.dataset.phoneField==='dashboard_path';input.addEventListener(path?'input':'change',e=>{this.editPhoneField(e.target.dataset.phoneField,path?e.target.value:e.target.checked);this.updatePreferenceEditor('phone');});});
+    this.shadowRoot.querySelectorAll('[data-phone-target]').forEach(input=>input.addEventListener('change',e=>{this.editPhoneTarget(e.target.dataset.phoneTarget,e.target.checked);this.updatePreferenceEditor('phone');}));
   }
 }
 if (!customElements.get('aos-dashboard-card')) customElements.define('aos-dashboard-card', AOSDashboardCard);

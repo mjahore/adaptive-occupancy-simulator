@@ -210,6 +210,12 @@ async def test_visual_resource_controls_and_authenticated_api(installed, config)
                         "expected_revision": 0,
                         "light_biases": {"light.kitchen": 0.6},
                         "door_sensors": ["binary_sensor.front_door"],
+                        "phone_status": {
+                            "enabled": True,
+                            "targets": ["notify.mobile_app_test_phone"],
+                            "dashboard_path": "/dashboard-aos/activity",
+                            "countdown": False,
+                        },
                     }
                 )
                 result = await ws.receive_json()
@@ -223,6 +229,8 @@ async def test_visual_resource_controls_and_authenticated_api(installed, config)
                     assert not data["plan_preferences"]["matches_current"]
                     assert data["door_activity"]["sensors"][0]["id"] == "binary_sensor.front_door"
                     assert not data["door_activity"]["logging"]
+                    assert data["preferences"]["phone_status"]["targets"] == ["notify.mobile_app_test_phone"]
+                    assert not data["phone_status"]["eligible"]
                     for request_id, revision, update, error in (
                         (6, 1, {"light_biases": {"light.kitchen": 1.1}}, "invalid_preferences"),
                         (7, 0, {"light_biases": {"light.kitchen": 0.0}}, "preferences_conflict"),
@@ -255,4 +263,6 @@ async def test_visual_resource_controls_and_authenticated_api(installed, config)
     assert entry.runtime_data.preferences.light_biases == {}
     assert entry.runtime_data.preferences.door_sensors == ["binary_sensor.front_door"]
     assert entry.runtime_data.door_activity.selected == ["binary_sensor.front_door"]
+    assert entry.runtime_data.preferences.phone_status["enabled"]
+    assert entry.runtime_data.preferences.phone_status["targets"] == ["notify.mobile_app_test_phone"]
     assert await hass.config_entries.async_unload(entry.entry_id)

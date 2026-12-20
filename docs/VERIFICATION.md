@@ -1,10 +1,10 @@
 # Verification and known limitations
 
-The integration targets **Home Assistant Core 2026.7.2 / Python 3.14.6**. The 0.3.0 suite uses those exact installed versions in a Linux development environment, including all 0.2.1 reliability regressions; earlier 0.2.0 validation also used macOS ARM64. It does not establish that the physical Raspberry Pi, Canary integration, household lights or hosted Home Assistant frontend have passed acceptance testing.
+The integration targets **Home Assistant Core 2026.7.2 / Python 3.14.6**. The 0.4.0 suite uses those exact installed versions in a Linux development environment, including all earlier reliability regressions; earlier 0.2.0 validation also used macOS ARM64. It does not establish that the physical Raspberry Pi, Canary integration, household lights, hosted Home Assistant frontend or phone presentation have passed acceptance testing.
 
 ## Automated verification
 
-The test suite exercises actual Home Assistant Core objects, native config and options flows, entity platforms, storage, event dispatch, service calls, template rendering and SQLite Recorder. Light and switch services are simulated; no real household device is contacted.
+The test suite exercises actual Home Assistant Core objects, native config and options flows, entity platforms, storage, event dispatch, service calls, template rendering and SQLite Recorder. Light, switch and phone notification services are simulated; no real household device is contacted and no phone notification is sent.
 
 Covered behavior includes:
 
@@ -30,9 +30,15 @@ Covered behavior includes:
 - Fresh execution diagnostics despite cached history, aggregate-only diagnostic exports, actual card rendering of error detail with HTML escaping, and confirmation points restricted to the saved plan.
 - Exact pre-feature seeded trajectories at zero bias; positive/negative sampling shifts in bootstrap, semi-Markov and partial models; bounded weights, deterministic seeds and unchanged learned data, eligibility, unknown masks, readiness and limits.
 - Persistent preferences associated with entity IDs, neutral defaults, stale revision protection, strict value validation, actual swallowed filesystem errors, old-plan upgrade compatibility and edits during background generation or unload.
-- Real authenticated preference writes restricted to administrators; saves never enable AOS, change dry run, reroll a plan or call devices. Card tests exercise slider events, draft persistence, Save/Discard, conflicts, rollback/load-warning recovery, stale-response handling, navigation and HTML escaping.
+- Real authenticated preference writes restricted to administrators; saves never enable AOS lighting, change dry run or reroll a plan. Lighting/door preference saves do not call devices. Card tests exercise slider events, draft persistence, Save/Discard, conflicts, rollback/load-warning recovery, stale-response handling, navigation and HTML escaping.
 - Actual door/cover state events during enabled dry-run and safety-paused operation; no events while disabled/after return, no invented initial/reconnection events, preserved moving-cover baselines, queued-event filtering and no lighting/training effects.
 - The latest 500 door events across real Store reload; failed and overlapping writes, shutdown FINAL_WRITE, and a deliberately blocked filesystem worker proving unload cannot overwrite newer events with an older journal.
+- Phone preference opt-in, validation, persistence, legacy-file defaults and malformed optional settings without losing valid light preferences or door selection. Authenticated administrator updates include phone preferences; stale and non-administrator writes remain rejected.
+- Fake per-phone actions registered against HA's actual notify schema; stable tags/titles, compact status, relative links, quiet-update flags and safe countdown payloads. Opening the panel or preview does not send a notification.
+- Phone update coalescing, semantic deduplication, throttling, unavailable services, exceptions/timeouts and lighting progress while a phone request is slow. Both residents, explicit stop and opt-out request dismissal without a later normal update.
+- Fixed schedule windows, OFF-only housekeeping suppression, autonomous end timers and seven-hour exhaustion across reload. Daily budgets persist and clear requests bypass them; a reservation crossing UTC midnight cannot send against yesterday's budget.
+- Durable reservation failure, stop during persistence, ordered update/clear, reselecting a phone while old clears drain, uncertain changed-content recovery, active-tag reload recovery and bounded diagnostic/cleanup ledgers. An actual Core shutdown while an atomic filesystem write is blocked proves the worker drains before final cleanup; malformed optional timestamps cannot break the dashboard.
+- Phone UI input handlers, max-four selection, unavailable saved targets, path validation, load-warning recovery and independent light/door/phone drafts through successive saves, conflicts and stale responses. Request timestamps and schedule timestamps both use the HA home timezone.
 
 `TEST_RESULTS.txt` records the final test/lint run. Dependency deprecation warnings are reported without treating them as integration failures. Tests shorten real timeout/backoff durations rather than waiting minutes; service behavior is simulated against actual Core services/events. The HTTP fixture supplies loopback source-IP discovery for restricted environments while exercising the real HTTP server, authenticated WebSocket API and SQLite Recorder. Hosted tests, HACS validation and hassfest are also configured; consult [GitHub Actions](https://github.com/mjahore/adaptive-occupancy-simulator/actions) for each commit's result.
 
@@ -41,6 +47,8 @@ Covered behavior includes:
 The actual bundled card was rendered in a local browser using synthetic observations produced by the real analytics/model backend. The fixture is labelled example data and connects to no household device. Overview, schedule sampling, filters, matrix, learning/report, activity, history and settings were inspected; narrow-screen chart scrolling was checked. This is component rendering validation, not full end-to-end acceptance in the user's HAOS dashboard. Actual Core HTTP/resource/WebSocket integration is separately exercised by automated tests.
 
 For 0.3.0, the two added views are exercised through JavaScript card rendering and input-listener tests, including preference saves, sensor selection and 50-row journal pagination. The nine-view YAML retains all seven existing views. These tests do not establish visual acceptance in the household's browser/theme.
+
+For 0.4.0, phone preview/settings use the same bundled card and authenticated data path. Physical iPhone Dynamic Island/Lock Screen rendering, Android promoted Live Update presentation, notification permissions and connectivity require checking on the selected phone. Local service completion is deliberately not treated as a phone acknowledgement.
 
 ## API verification sources
 
@@ -61,6 +69,9 @@ Pinned source and the installed package take precedence over current documentati
 | Card contract | [Official custom card documentation](https://developers.home-assistant.io/docs/frontend/custom-ui/custom-card/); component rendering and JavaScript syntax checked locally |
 | Authenticated dashboard command | Installed Core 2026.7.2 WebSocket API decorators/schema, tested with actual admin/non-admin authentication |
 | Store and entity APIs | [Pinned storage helper](https://github.com/home-assistant/core/blob/2026.7.2/homeassistant/helpers/storage.py), exercised by persistence/platform tests |
+| Per-phone notification schema and dispatch | Installed Core 2026.7.2 `components/notify/const.py`, `components/mobile_app/notify.py` and `components/mobile_app/live_activity/`; payload tests use real Core service registration |
+| Live Activity / Live Update payload and platform limits | [Official Companion documentation](https://companion.home-assistant.io/docs/notifications/live-activities/) |
+| Notification quota and remote-delivery limitations | [Official notification details](https://companion.home-assistant.io/docs/notifications/notification-details/) and [local push](https://companion.home-assistant.io/docs/notifications/notification-local/) |
 | Astral dependency and HA coordinates | [Pinned project dependencies](https://github.com/home-assistant/core/blob/2026.7.2/pyproject.toml), [pinned sun helpers](https://github.com/home-assistant/core/blob/2026.7.2/homeassistant/helpers/sun.py) |
 | Recorder defaults and SQLite behavior | [Official Recorder documentation](https://www.home-assistant.io/integrations/recorder/) |
 | Python target release | [Python 3.14.6 release](https://www.python.org/downloads/release/python-3146/) |
@@ -95,6 +106,7 @@ The schedule file is written once per plan generation; consumed cursors and mode
 - Model constraints and manual overrides alter the sampled distribution. No held-out statistical calibration or household realism study has been performed.
 - Lighting preferences tilt existing alternatives; they are not calibrated probability changes and cannot add evidence for an unobserved routine. A slider's effect can be limited by correlated lights, insufficient alternatives or binding limits.
 - Door activity is a bounded journal of HA reports while AOS is enabled, not an alarm or a record of identities. It cannot recover missed events or changes while disabled. Dry-run entries are actual sensor reports, not simulated doors.
+- Phone status is an optional schedule-period display with bounded update sessions, not an always-current monitor or alarm. Core service completion does not establish receipt or display. Some remote errors are only logged by the Companion handler; an offline phone or OS policy can leave stale content. Initial starts may alert, iPhone activities expire, and Android promotion depends on the OS/app/settings. No physical phone delivery was tested by this suite.
 - Physical commands already dispatched cannot be recalled. Stop, return, unsafe inputs and unloading never restore or turn off lights. This takes priority over maximum-on cleanup.
 - An unavailable device or competing automation can prevent a desired state despite retries. Confirmation means HA's entity report, which may itself be optimistic; AOS cannot verify physical illumination. Contextless physical changes matching an outstanding request can be indistinguishable from device feedback during its bounded response window. Contextless replies arriving outside that window can still cause conservative manual overrides.
 - Retention cannot recover purged Recorder data. Legacy automations with missing history reduce usable evidence; always-enabled legacy automations exclude their entire enabled period.

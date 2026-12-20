@@ -8,7 +8,7 @@ AOS is a local Home Assistant custom integration that learns joint household lig
 
 Designed for Home Assistant Core **2026.7.2**, Python **3.14.6**, HAOS on Raspberry Pi 4, and SQLite Recorder. Software tests use those exact HA/Python versions; physical Pi, Canary and light-device acceptance remains necessary. See [verification and limits](docs/VERIFICATION.md).
 
-AOS never arms your alarm, changes HVAC, locks a door or sends a notification. Your existing away and return automations retain those responsibilities. When **any configured resident returns home**, AOS cancels future commands and leaves lights as they are. Already-dispatched device commands cannot be recalled.
+AOS never arms your alarm, changes HVAC or locks a door. Your existing away and return automations retain those responsibilities. Optional phone status sends Live Activity / Live Update requests only to Companion app phones you explicitly select and enable. When **any configured resident returns home**, AOS cancels future lighting commands, requests dismissal of its phone status and leaves lights as they are. Already-dispatched requests cannot be recalled.
 
 ## Install
 
@@ -34,12 +34,15 @@ Configuration is native: no integration YAML, AppDaemon, MQTT, cloud account or 
 - Nine visual dashboard views with lighting timelines, hourly heatmaps, a transition probability matrix, solar association bars, a read-only synthetic-day explorer, lighting preferences and door activity. Native controls and a classic built-in-card dashboard remain available.
 - Per-light likelihood sliders: 0.0 keeps the learned baseline, positive values favor patterns using that light, and negative values reduce their weight. Schedules remain stochastic; saving preferences does not replace today's plan.
 - An optional door journal for selected contacts and garage/door covers, recording the latest 500 reported open/close changes while AOS is enabled, including dry runs.
+- Optional iPhone Live Activities / Android Live Updates during scheduled lighting periods, with current reported light count, the next planned action, dry-run/pause status and a tap back to your dashboard. Phone selection, preview and request diagnostics are built into the dashboard.
 - Partial-history learning: an unknown light removes only its own observations. Known devices can form a provisional baseline, refined by complete joint history as it accumulates.
 - Per-entity Recorder import diagnostics, migration and rollback instructions.
 
-## Updating to 0.3.0
+## Updating to 0.4.0
 
-Update AOS through HACS, restart Home Assistant, then refresh the browser or Companion app frontend. Existing 0.2.x dashboards gain **Lighting preferences** and **Door activity** buttons in Overview/Settings. To add dedicated top-level tabs, optionally replace the pasted configuration with the updated [dashboard YAML](dashboards/aos.yaml). Your archive, configuration, saved plan and away/return scripts are preserved. The update itself does not enable AOS or change dry-run authorization. See [upgrade instructions](docs/MIGRATION.md#upgrade-from-02x-to-030).
+Update AOS through HACS, restart Home Assistant, then refresh the browser or Companion app frontend. Open **Phone status** from Overview or Settings, select your Companion app phone, choose **Use this dashboard**, and save with phone status enabled. Saving during an active lighting period may start the display. It is **disabled by default**; upgrading sends no new notification unless you previously enabled this feature. Your archive, lighting preferences, door selection, current plan and away/return scripts are preserved. See [upgrade instructions](docs/MIGRATION.md#upgrade-from-030-to-040).
+
+Phone status follows the saved schedule in bounded sessions. Updates request quiet delivery, but an initial start may alert. The Phone status panel shows a read-only preview and HA request results; it cannot confirm that a phone received or displayed a request. A compatible Companion app and working remote connectivity are required. See [phone setup and platform limits](docs/DASHBOARDS.md#phone-status). No dashboard YAML replacement or new helper is required.
 
 All sliders start at **0.0**, and no doors are monitored until selected. Save adjustments in Lighting preferences, then use Schedule's **Resample preview** to inspect a new random sample. Future daily plans use saved adjustments; **Replace saved plan** explicitly applies them to today's plan. In Door activity, select contacts and choose **Save monitored doors**. No YAML or new helper entities are needed for these settings.
 

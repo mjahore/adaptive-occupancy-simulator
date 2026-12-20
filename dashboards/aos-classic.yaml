@@ -300,5 +300,5 @@ views:
       lights, or lighting that must stay under independent automation control.
 
 
-      AOS never arms the alarm or controls HVAC, locks, doors, or notifications. A command already dispatched to
+      AOS never arms the alarm or controls HVAC, locks, or doors. Optional phone status is configured in the visual dashboard. A command already dispatched to
       a device cannot be recalled; return-home cancellation prevents subsequent commands.'

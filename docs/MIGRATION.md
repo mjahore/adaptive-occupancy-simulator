@@ -41,6 +41,20 @@ Update through HACS and restart HA. The archive schema upgrades automatically, p
 
 Replace your pasted dashboard configuration with the new `dashboards/aos.yaml`, then refresh the frontend. The old built-in-card layout is available as `dashboards/aos-classic.yaml`, with the regenerate button reference corrected. See [dashboard instructions](DASHBOARDS.md). If reverting to 0.1.x, also restore the pre-upgrade AOS storage backup: the older archive reader does not understand the added columns. Do not restore or delete Recorder's database for this purpose.
 
+## Upgrade from 0.3.0 to 0.4.0
+
+This update adds optional phone Live Activities / Live Updates. It preserves the learning archive, configuration fingerprint, current plan/cursor, live/dry-run authorization, lighting preferences and door journal. Phone status is disabled initially, with no selected phone. No retraining, history reset, Recorder change or away/return script edit is needed.
+
+1. Update to **v0.4.0** in HACS and restart Home Assistant.
+2. Refresh the browser or Companion app frontend. Storage-mode resource registration updates automatically. YAML-managed resources should use `/aos-dashboard/aos-card.js?v=0.4.0`.
+3. Open **Phone status** from Overview or Settings. Existing dashboard YAML works; no new top-level tab is required.
+4. With a compatible, connected Companion app, select the desired phone and choose **Use this dashboard**. Leave Countdown off for the full text summary, or enable it after reviewing the iPhone display tradeoff.
+5. Enable and save phone status when ready. During a scheduled lighting period this may start the display immediately. Review the request diagnostics and the actual phone. A completed HA request does not prove receipt or display.
+
+Include the new optional `.storage/adaptive_occupancy_simulator.phone.<entry_id>` file in backups. It tracks AOS request limits and outstanding cleanup, separately from lighting execution and Recorder. See [phone setup and limits](DASHBOARDS.md#phone-status).
+
+To roll back to 0.3.0, disable phone status first to request dismissal, then install 0.3.0 in HACS and restart. The older release ignores the optional phone ledger and settings; the learning archive, existing plan, lighting preferences and door journal remain compatible. If you added a dedicated `view: phone` card, remove it or restore the prior dashboard layout. An offline phone may require manual dismissal of a stale display. Existing 0.3.0 dashboard views continue to work.
+
 ## Upgrade from 0.2.x to 0.3.0
 
 This update adds optional lighting preferences and door logging. It preserves the archive, configuration fingerprint, current plan/cursor and enable/dry-run authorization. Zero is the default for every slider, and the initial door selection is empty. There is no reset, reimport or required change to away/return scripts.

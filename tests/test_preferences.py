@@ -12,6 +12,7 @@ from custom_components.adaptive_occupancy_simulator.model import Action
 from custom_components.adaptive_occupancy_simulator.preferences import (
     DashboardPreferences,
     PreferencesConflict,
+    default_phone_settings,
 )
 from custom_components.adaptive_occupancy_simulator.runtime import Runtime
 
@@ -64,6 +65,8 @@ async def test_preferences_restore_by_entity_and_zero_is_neutral(runtime, hass):
         "revision": 1,
         "light_biases": {"light.living_room": -0.3, "light.new_lamp": 0.0},
         "door_sensors": ["cover.unavailable_garage"],
+        "phone_status": default_phone_settings(),
+        "phone_error": "",
         "error": "",
     }
     await prefs.async_update(expected_revision=1, light_biases={"light.kitchen": 0.0})
@@ -237,3 +240,130 @@ async def test_no_new_preference_save_during_ha_shutdown(runtime, hass):
     finally:
         hass.state = previous
     assert runtime.preferences.revision == 0
+
+
+async def test_phone_preferences_persist_without_changing_lighting(runtime):
+    before = runtime.snapshot()
+    phone = {
+        "enabled": True,
+        "targets": ["notify.mobile_app_test_iphone", "notify.mobile_app_test_android"],
+        "dashboard_path": "/dashboard-aos/activity",
+        "countdown": False,
+    }
+    await runtime.preferences.async_update(expected_revision=0, phone_status=phone)
+    assert runtime.snapshot() == before
+    assert runtime.plan == [] and runtime.model is None
+    restored = DashboardPreferences(runtime)
+    await restored.async_load()
+    assert restored.phone_status == phone
+    await runtime.preferences.async_update(expected_revision=1, light_biases={"light.kitchen": 0.3})
+    await runtime.preferences.async_update(expected_revision=2, door_sensors=["binary_sensor.front_door"])
+    assert runtime.preferences.phone_status == phone
+    with pytest.raises(PreferencesConflict):
+        await runtime.preferences.async_update(expected_revision=1, phone_status=default_phone_settings())
+
+
+async def test_old_preferences_upgrade_with_phone_opted_out(runtime):
+    await runtime.preferences.store.async_save(
+        {"revision": 7, "light_biases": {"light.kitchen": 0.5}, "door_sensors": ["cover.garage"]}
+    )
+    restored = DashboardPreferences(runtime)
+    await restored.async_load()
+    assert restored.revision == 7
+    assert restored.phone_status == default_phone_settings()
+    assert restored.light_biases == {"light.kitchen": 0.5}
+    assert restored.door_sensors == ["cover.garage"]
+    assert not restored.error and not restored.phone_error
+
+
+async def test_invalid_stored_phone_settings_preserve_existing_preferences(runtime):
+    runtime.preferences.phone_status = {
+        **default_phone_settings(),
+        "enabled": True,
+        "targets": ["notify.mobile_app_previous_phone"],
+    }
+    await runtime.preferences.store.async_save(
+        {
+            "revision": 4,
+            "light_biases": {"light.kitchen": 0.5},
+            "door_sensors": ["cover.garage"],
+            "phone_status": {**default_phone_settings(), "enabled": True, "targets": ["notify.notify"]},
+        }
+    )
+    await runtime.preferences.async_load()
+    assert runtime.preferences.light_biases == {"light.kitchen": 0.5}
+    assert runtime.preferences.door_sensors == ["cover.garage"]
+    assert runtime.preferences.phone_status == default_phone_settings()
+    assert runtime.preferences.phone_error and not runtime.preferences.error
+    assert runtime.error == ""
+    await runtime.preferences.async_update(expected_revision=4, phone_status=default_phone_settings())
+    assert runtime.preferences.revision == 5 and not runtime.preferences.phone_error
+
+
+async def test_failed_preferences_reload_cannot_keep_an_earlier_phone_opt_in(runtime):
+    runtime.preferences.phone_status = {
+        **default_phone_settings(),
+        "enabled": True,
+        "targets": ["notify.mobile_app_previous_phone"],
+    }
+    await runtime.preferences.store.async_save({"revision": "invalid"})
+    await runtime.preferences.async_load()
+    assert runtime.preferences.phone_status == default_phone_settings()
+    assert runtime.preferences.error
+    assert not runtime.error
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"enabled": 1},
+        {"countdown": "false"},
+        {"enabled": True},
+        {"targets": "notify.mobile_app_phone"},
+        {"targets": ["notify.notify"]},
+        {"targets": ["notify.send_message"]},
+        {"targets": ["light.mobile_app_phone"]},
+        {"targets": ["notify.mobile_app_a", "notify.mobile_app_a"]},
+        {"targets": [f"notify.mobile_app_phone_{i}" for i in range(5)]},
+        {"dashboard_path": "https://example.com"},
+        {"dashboard_path": "//example.com"},
+        {"dashboard_path": "/dashboard-aos?token=private"},
+        {"dashboard_path": "/dashboard-aos#secret"},
+        {"dashboard_path": "/%2fexample.com"},
+        {"dashboard_path": "/dashboard-aos/../config"},
+        {"dashboard_path": "/dashboard-aos\\example"},
+        {"dashboard_path": "/" + "a" * 256},
+        {"arbitrary_action": "light.turn_on"},
+    ],
+)
+async def test_invalid_phone_preferences_do_not_write_or_change_other_fields(runtime, change):
+    before = runtime.preferences.snapshot()
+    with pytest.raises(ValueError):
+        await runtime.preferences.async_update(
+            expected_revision=0,
+            light_biases={"light.kitchen": 0.8},
+            phone_status={**default_phone_settings(), **change},
+        )
+    assert runtime.preferences.snapshot() == before
+    assert await runtime.preferences.store.async_load() is None
+
+
+async def test_phone_opt_in_cannot_apply_after_swallowed_store_failure(runtime, monkeypatch):
+    before = runtime.preferences.snapshot()
+
+    def disk_full(*args, **kwargs):
+        raise WriteError("simulated full disk")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("homeassistant.helpers.storage.write_utf8_file_atomic", disk_full)
+        with pytest.raises(OSError):
+            await runtime.preferences.async_update(
+                expected_revision=0,
+                phone_status={
+                    **default_phone_settings(),
+                    "enabled": True,
+                    "targets": ["notify.mobile_app_test_phone"],
+                },
+            )
+    assert runtime.preferences.snapshot() == before
+    assert runtime.error == ""

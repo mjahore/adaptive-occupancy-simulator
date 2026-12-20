@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 — 2026-12-20
+
+- Add optional phone status through Home Assistant Companion Live Activities / Live Updates. Show reported-on count, the next planned action in the home's timezone, dry-run/pause status and a dashboard link. Keep phone delivery disabled until an administrator selects individual phones and enables it.
+- Add a Phone status view, available from existing Overview/Settings dashboards, with selection, Save/Discard, read-only preview and local request diagnostics. Preserve unsaved edits across the three preference editors and reject stale revisions.
+- Follow saved lighting periods with bounded sessions, coalesced event-driven updates, per-phone persistent daily limits and best-effort tagged dismissal on stop, return, deselection or session end. Keep notification workers independent of lighting delivery and isolate optional errors.
+- Preserve the learning model, archive, schedule, probability preferences, door journal and live/dry-run authorization. Updating requires a HA restart and frontend refresh; no replacement dashboard YAML, retraining or away-script change is required.
+- Verify payloads and lifecycle against real HA 2026.7.2 notification services with simulated handlers. Phone receipt, OS presentation and household network delivery require checking on the selected phone; a completed HA call is not a delivery acknowledgement.
+
 ## 0.3.0 — 2026-12-15
 
 - Add a Lighting Preferences view with persistent per-light sliders from −1.0 to +1.0. Zero preserves baseline sampling; positive and negative adjustments reweight supported historical patterns without forcing lights on/off or changing learned evidence, readiness, solar/time matching or lighting limits.

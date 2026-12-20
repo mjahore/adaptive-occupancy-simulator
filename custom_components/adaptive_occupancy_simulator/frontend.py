@@ -75,6 +75,7 @@ async def websocket_dashboard(hass, connection, msg):
         vol.Required("expected_revision"): vol.All(int, vol.Range(min=0)),
         vol.Optional("light_biases"): dict,
         vol.Optional("door_sensors"): list,
+        vol.Optional("phone_status"): dict,
     }
 )
 @websocket_api.require_admin
@@ -94,6 +95,7 @@ async def websocket_preferences(hass, connection, msg):
             expected_revision=msg["expected_revision"],
             light_biases=msg.get("light_biases"),
             door_sensors=msg.get("door_sensors"),
+            phone_status=msg.get("phone_status"),
         )
     except PreferencesConflict as err:
         connection.send_error(msg["id"], "preferences_conflict", str(err))

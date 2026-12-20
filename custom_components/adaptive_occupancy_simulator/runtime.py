@@ -25,6 +25,7 @@ from .entity import is_own_entity, own_entities
 from .execution import RECONCILE_SECONDS, DeviceExecutor
 from .history import import_recorder
 from .model import Action, Frame, HybridModel, constrain
+from .phone_status import PhoneStatus
 from .preferences import DashboardPreferences
 
 _LOGGER = logging.getLogger(__name__)
@@ -91,6 +92,7 @@ class Runtime:
         self.executor = DeviceExecutor(self)
         self.preferences = DashboardPreferences(self)
         self.door_activity = DoorActivity(self)
+        self.phone_status = PhoneStatus(self)
 
     def now(self):
         return datetime.now(UTC)
@@ -205,6 +207,7 @@ class Runtime:
             self.session_id = None
         await self.preferences.async_load()
         await self.door_activity.async_load()
+        await self.phone_status.async_load()
         self.door_activity.configure(self.preferences.door_sensors)
         watched = list(self.states())
         self.unsubscribers.append(async_track_state_change_event(self.hass, watched, self.state_changed))
@@ -214,6 +217,7 @@ class Runtime:
         # Runtime can restore an intent, but never replay missed events.
         self._advance_cursor()
         self.state_changed(None)
+        self.phone_status.start()
 
     def execution_diagnostics(self):
         """Current requested/reported state and bounded delivery counters."""
@@ -647,6 +651,7 @@ class Runtime:
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
         await self.preferences.async_close()
+        await self.phone_status.async_close()
         await self.door_activity.async_flush()
         await self.store.async_save(self.snapshot())
         self.listeners.clear()

@@ -4,6 +4,8 @@
 
 **Upgrading an existing 0.2.x dashboard to 0.3.0:** update AOS, restart HA and refresh the frontend. Existing Overview/Settings views gain buttons for Lighting preferences and Door activity. Keep the existing YAML, or optionally replace it with the updated template for dedicated tabs. Back up any custom layout before replacing it. The remaining setup steps apply to a new dashboard or an upgrade from 0.1.x.
 
+**Upgrading to 0.4.0:** existing Overview/Settings views also gain **Phone status**. Keep your dashboard YAML and open it from either button. Phone updates remain disabled until you select a phone and explicitly save them as enabled. The existing **Live Activity** dashboard view continues to show lighting execution diagnostics; **Phone status** configures the optional display on your phone.
+
 1. Update AOS in HACS and restart Home Assistant.
 2. Refresh the browser (or reload the Companion app frontend).
 3. For an existing AOS dashboard, open **Edit dashboard → Raw configuration editor** and replace its contents with [the complete dashboard YAML](../dashboards/aos.yaml). For a new dashboard, create an empty dashboard under **Settings → Dashboards**, then paste the same YAML.
@@ -16,7 +18,7 @@ HACS updates integration files; it does not replace previously pasted dashboard 
 
 In normal storage mode AOS automatically adds or updates this module resource:
 
-`/aos-dashboard/aos-card.js?v=0.3.0`
+`/aos-dashboard/aos-card.js?v=0.4.0`
 
 If the page says **Custom element doesn't exist: aos-dashboard-card**, check **Settings → Dashboards → Resources** (advanced mode may be needed), add the URL above with type **JavaScript module** if missing, then refresh. Avoid duplicate entries for the same path.
 
@@ -25,7 +27,7 @@ For YAML-managed resources, merge this into the existing `lovelace:` configurati
 ```yaml
 lovelace:
   resources:
-    - url: /aos-dashboard/aos-card.js?v=0.3.0
+    - url: /aos-dashboard/aos-card.js?v=0.4.0
       type: module
 ```
 
@@ -57,10 +59,35 @@ Copy the dashboard file into `/config/dashboards/aos.yaml`. Merge these examples
 | Settings & Safety | Configured residents, alarm, sentinels, devices, limits and native settings link |
 | Lighting Preferences | Per-light probability adjustments, saved/current-plan values, Save/Discard and baseline reset |
 | Door Activity | Contact selection, current reported door states, and a paginated open/close journal |
+| Phone status, reached from Overview/Settings | Optional phone selection, lock-screen content preview, session times and HA notification request diagnostics |
 
 Charts use Home Assistant's configured timezone. They handle 23/25-hour DST days. Narrow screens scroll charts horizontally inside each card. Values and tooltips come from actual retained observations; empty evidence remains empty.
 
 ## What the charts mean
+
+### Phone status
+
+1. Update the Home Assistant Companion app on the desired phone and make sure it can reach your Home Assistant server while away. The app must have its notification/Live Activity permissions enabled.
+2. In AOS, open **Overview → Phone status** or the corresponding button in Settings.
+3. Select up to four individual Companion app notification targets. These are the registered `notify.mobile_app_*` actions; AOS does not use a broadcast notification service. Previously selected but unavailable targets remain visible so you can remove them.
+4. Choose **Use this dashboard**, or enter a relative path such as `/dashboard-aos/activity`. Tapping the phone display opens that page on the Home Assistant server that sent it. Full URLs, query strings and fragments are not accepted.
+5. Enable phone status and choose **Save phone settings**. Saving while AOS is enabled inside a scheduled lighting period may immediately start a phone display. **Discard edits** restores saved settings. There is no test-send button; the content preview itself sends nothing.
+
+The preview summarizes AOS's current state, how many selected lighting targets HA reports on, any unknown reports and the next **planned** lighting change. Times are shown in HA's configured home timezone, even when the phone is abroad. Dry-run and paused operation are labelled explicitly. A planned action is not confirmation of execution, and a reported on state is not independent proof of physical illumination.
+
+Phone sessions follow the current saved plan. Nearby lighting intervals are grouped with a 90-minute gap threshold; sessions start up to 15 minutes before the first interval and end 10 minutes after the last. Each session is capped at seven hours. An all-off housekeeping block does not start a session for lights already reported off. A long uninterrupted period is not repeatedly restarted to keep an iPhone activity alive. The session ending means its display period ended; it does not assert that every requested light change completed. Lighting execution continues independently.
+
+The display updates when its content changes, with short coalescing and at most one normal update per minute. It has no periodic push heartbeat. AOS reserves at most **100 normal requests per selected phone per UTC day**, retained across reloads; clear requests bypass that AOS limit. This is AOS's own limit, not the Companion service's remaining quota. Other automations share the Companion service's documented per-device quota. A request that reaches HA may still fail or be delayed downstream.
+
+Stopping AOS, either resident returning, disabling phone status, removing a phone, reaching the session end or unloading requests dismissal using the same notification tag. A request already transmitted cannot be recalled, and an offline phone may retain a stale display. **Last request** and **HA completed** describe local service execution, not phone receipt or display acknowledgement. Some Companion service errors are logged without being raised to AOS; consult HA's mobile-app logs and the phone's notification settings if the panel reports completion but nothing appears.
+
+**Platform details:** the documented feature requires a compatible Companion app with iOS 17.2+ or Android 16+; current Home Assistant Core support begins at 2026.7. iPhone Live Activities have a limited lifetime and push budgets, so AOS uses bounded sessions and event-driven updates. Android's promoted Live Update appearance depends on OS/app support, notification settings and the device. A GrapheneOS phone still needs working Companion push delivery or an appropriately configured persistent connection. AOS cannot inspect these phone-side settings.
+
+Updates request quiet delivery. An initial start may still alert, and phone/OS policy can delay or suppress updates. The optional **Countdown** uses the phone's local timer rather than repeated pushes; on iPhone it can replace the status message, so it is off by default. Turning it off restores the richer text summary. Notifications contain the summary and the next light's friendly name, not the full schedule, resident identities or door journal. Treat the phone's lock-screen visibility settings as you would for other household notifications.
+
+References: [Companion Live Activities / Live Updates](https://companion.home-assistant.io/docs/notifications/live-activities/), [notification quotas and delivery](https://companion.home-assistant.io/docs/notifications/notification-details/), and [Companion local push](https://companion.home-assistant.io/docs/notifications/notification-local/).
+
+To place this view in a custom dashboard tab, use the bundled card with `view: phone`. The standard dashboard's Overview/Settings buttons already provide access.
 
 ### Lighting preferences
 
